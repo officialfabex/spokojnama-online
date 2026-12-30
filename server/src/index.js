@@ -52,6 +52,7 @@ export class GlobalRoom {
       return;
     }
     for (const client of this.ctx.getWebSockets()) {
+      if (payload.kind === "player" && client === socket) continue;
       try { client.send(data); } catch {}
     }
   }
