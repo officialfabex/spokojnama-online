@@ -1,22 +1,16 @@
 # spokojnama.online
 
-Lekki świat 3D z czterema rigowanymi postaciami. Modele zostały zbudowane i wyrenderowane w Blenderze 5.3, a następnie wyeksportowane jako glTF 2.0 GLB wraz z animacjami Idle i Walk.
+Gra 3D z widokiem pierwszoosobowym. Jeremiasz, Burger, Chase i Wieśniak są wyświetlani jako animowane PNG, które zawsze obracają się frontem do kamery. Klatki PNG pochodzą z dostarczonego obrazka i mają przezroczyste tło.
 
-## Gra
+## Start
 
-Strona używa Three.js z jsDelivr. Wybierz postać, wpisz ksywkę i kliknij **Wejdź do świata**. Poruszanie działa na WASD lub strzałkach, a spacja podskakuje. Mysz obraca kamerę.
+Wybierz postać, wpisz nick złożony z 5–20 liter i kliknij **Wejdź do korytarza**. Mysz rozgląda się po scenie, WASD chodzi, a E podnosi monetę. HP i liczba monet pozostają widoczne na ekranie.
 
 ## GitHub Pages
 
-Repozytorium jest przygotowane do wdrożenia z gałęzi `main` i katalogu `/` (plik `.nojekyll` pozwala serwować pliki GLB bez przetwarzania przez Jekyll). Po pushu GitHub Pages publikuje stronę automatycznie.
+Pliki są w katalogu głównym gałęzi `main`; w ustawieniach Pages wybierz `main` i `/ (root)`. Strona używa Three.js z jsDelivr.
 
-## Modele i rig
+## PNG
 
-`build_models.py` generuje modele z wagami kości, animacje i edytowalną scenę `models/spokojnama-postacie.blend`:
-
-```bash
-blender --background --python build_models.py
-```
-
-Każdy GLB zawiera rig z kośćmi tułowia, głowy, ramion, przedramion, dłoni, ud, łydek i stóp oraz klipy `Idle · spokojny oddech` i `Walk · spacer`.
+`assets/characters/*_walk.png` to poziome sprite sheety z czterema klatkami. `*_portrait.png` służą do ekranu wyboru i HUD-u.
 
