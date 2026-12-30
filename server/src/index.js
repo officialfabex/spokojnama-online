@@ -30,6 +30,24 @@ export class GlobalRoom {
       const text = payload.text.trim().slice(0, 240);
       if (!nick || !text) return;
       data = JSON.stringify({ kind: "chat", nick, text });
+    } else if (payload.kind === "action" && socket.deserializeAttachment()?.id === payload.id) {
+      if (payload.action === "shot" && [payload.x, payload.z, payload.dx, payload.dz].every(Number.isFinite)) {
+        data = JSON.stringify({ kind: "action", action: "shot", id: payload.id, x: payload.x, z: payload.z, dx: payload.dx, dz: payload.dz });
+      } else if (payload.action === "bomb" && [payload.x, payload.z].every(Number.isFinite)) {
+        data = JSON.stringify({ kind: "action", action: "bomb", id: payload.id, x: payload.x, z: payload.z });
+      } else if (payload.action === "spray" && [payload.x, payload.z].every(Number.isFinite) && Number.isInteger(payload.color) && payload.color >= 1 && payload.color <= 9) {
+        data = JSON.stringify({ kind: "action", action: "spray", id: payload.id, x: payload.x, z: payload.z, color: payload.color });
+      } else return;
+    } else if (payload.kind === "hit" && socket.deserializeAttachment()?.id === payload.id && typeof payload.target === "string") {
+      data = JSON.stringify({ kind: "hit", target: payload.target, damage: Math.min(25, Math.max(0, Number(payload.damage) || 0)) });
+      for (const client of this.ctx.getWebSockets()) {
+        if (client.deserializeAttachment()?.id === payload.target) {
+          try { client.send(data); } catch {}
+        }
+      }
+      return;
+    } else if (payload.kind === "hp" && socket.deserializeAttachment()?.id === payload.id && Number.isFinite(payload.hp)) {
+      data = JSON.stringify({ kind: "hp", id: payload.id, hp: Math.max(0, Math.min(100, payload.hp)) });
     } else {
       return;
     }
