@@ -21,13 +21,20 @@ export class GlobalRoom {
     } catch {
       return;
     }
-    if (payload.kind !== "player" || typeof payload.id !== "string") return;
-    socket.serializeAttachment({ id: payload.id });
-    const data = JSON.stringify(payload);
+    let data;
+    if (payload.kind === "player" && typeof payload.id === "string") {
+      socket.serializeAttachment({ id: payload.id });
+      data = JSON.stringify(payload);
+    } else if (payload.kind === "chat" && typeof payload.nick === "string" && typeof payload.text === "string") {
+      const nick = payload.nick.trim().slice(0, 20);
+      const text = payload.text.trim().slice(0, 240);
+      if (!nick || !text) return;
+      data = JSON.stringify({ kind: "chat", nick, text });
+    } else {
+      return;
+    }
     for (const client of this.ctx.getWebSockets()) {
-      if (client !== socket) {
-        try { client.send(data); } catch {}
-      }
+      try { client.send(data); } catch {}
     }
   }
 
