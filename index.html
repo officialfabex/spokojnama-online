@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#071518" />
+  <title>Spokojna Ma — mały świat</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+    :root{--ink:#071518;--panel:#0d2022;--panel2:#132a2b;--line:#224143;--muted:#91a7a5;--paper:#eff6e8;--mint:#b8f36d;--aqua:#63d5c2;--coral:#ff786e}
+    *{box-sizing:border-box} html,body{height:100%;margin:0} body{background:var(--ink);color:var(--paper);font-family:Manrope,system-ui,sans-serif;overflow:hidden}
+    button{font:inherit;color:inherit} .app{min-height:100%;display:grid;grid-template-rows:74px 1fr 118px;max-width:1600px;margin:auto;padding:0 34px}
+    header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12;z-index:2}.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:-.04em;font-size:17px}.brand-mark{width:34px;height:34px;border-radius:12px;background:var(--mint);color:#142016;display:grid;place-items:center;font-size:19px;transform:rotate(-7deg)}.brand small{display:block;color:var(--muted);font:10px 'DM Mono',monospace;letter-spacing:.13em;text-transform:uppercase;margin-top:3px}.live{font:11px 'DM Mono',monospace;color:#a8c0bb;display:flex;align-items:center;gap:8px}.live i{width:7px;height:7px;background:#a9ef72;border-radius:50%;box-shadow:0 0 15px #a9ef72}
+    main{position:relative;display:grid;grid-template-columns:310px minmax(0,1fr);gap:22px;min-height:0;padding:24px 0 14px}.sidebar{display:flex;flex-direction:column;justify-content:center;position:relative;z-index:1}.eyebrow{font:10px 'DM Mono',monospace;letter-spacing:.16em;color:var(--aqua);text-transform:uppercase;margin:0 0 13px}.sidebar h1{font-size:clamp(35px,4vw,55px);letter-spacing:-.075em;line-height:.98;margin:0 0 16px;font-weight:800}.sidebar h1 span{color:var(--mint)}.intro{color:#a7b9b4;font-size:13px;line-height:1.75;max-width:280px;margin:0 0 25px}.field-label{font:10px 'DM Mono',monospace;color:#708987;text-transform:uppercase;letter-spacing:.14em;margin-bottom:9px}.name-box{width:100%;border:1px solid var(--line);border-radius:11px;background:#0a1a1c;padding:12px 14px;color:var(--paper);outline:0;margin-bottom:18px}.name-box:focus{border-color:var(--aqua)}.name-box::placeholder{color:#65807c}.enter{border:0;width:100%;padding:14px 16px;border-radius:11px;background:var(--mint);color:#101a12;font-weight:800;cursor:pointer;transition:transform .18s,filter .18s}.enter:hover{transform:translateY(-2px);filter:brightness(1.05)}.enter:active{transform:translateY(0)}.controls-hint{margin:16px 0 0;color:#7f9792;font-size:10px;line-height:1.6}.key{display:inline-grid;place-items:center;border:1px solid #3a5552;border-radius:4px;padding:1px 5px;color:#c4d6ce;font:9px 'DM Mono',monospace;margin:0 2px}
+    .stage{position:relative;min-height:420px;overflow:hidden;border:1px solid #254446;border-radius:19px;background:radial-gradient(ellipse at 48% 58%,#17504b 0%,#0d302f 35%,#091d21 74%);box-shadow:0 22px 65px #0005}.stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#07151820 0%,transparent 42%,#07151850 100%);z-index:0}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}.stage-top{position:absolute;z-index:1;top:17px;left:19px;right:19px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.world-tag{font:10px 'DM Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#b5cbc4;background:#071b1dcc;border:1px solid #ffffff17;padding:8px 10px;border-radius:7px}.coordinates{color:#a5c1bb;font:10px 'DM Mono',monospace;text-align:right;line-height:1.65}.stage-bottom{position:absolute;z-index:1;bottom:15px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}.tip{font:10px 'DM Mono',monospace;color:#b8cfca;background:#081b1ddd;border:1px solid #ffffff14;border-radius:7px;padding:8px 10px}.selection-badge{font:10px 'DM Mono',monospace;color:#071518;background:var(--mint);border-radius:7px;padding:8px 10px;font-weight:500}
+    footer{display:flex;align-items:center;justify-content:space-between;gap:20px;border-top:1px solid #ffffff12}.roster{display:flex;gap:9px;min-width:0}.avatar{display:flex;align-items:center;gap:10px;border:1px solid #1e383a;background:#0c1d20;border-radius:12px;padding:8px 12px 8px 9px;min-width:150px;cursor:pointer;text-align:left;transition:border-color .18s,background .18s,transform .18s}.avatar:hover{border-color:#5c8980;transform:translateY(-2px)}.avatar.active{background:#142b2b;border-color:var(--mint);box-shadow:inset 0 0 0 1px #b8f36524}.swatch{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:18px;background:color-mix(in srgb,var(--c) 23%,#102427);border:1px solid color-mix(in srgb,var(--c) 36%,transparent)}.avatar b{display:block;font-size:11px;white-space:nowrap}.avatar small{display:block;margin-top:3px;font:9px 'DM Mono',monospace;color:#829b95}.roster-side{text-align:right;color:#7e9892;font:10px 'DM Mono',monospace;line-height:1.65;white-space:nowrap}.toast{position:absolute;z-index:4;bottom:65px;left:50%;transform:translate(-50%,10px);opacity:0;background:#e8f5d9;color:#142017;border-radius:8px;padding:9px 13px;font-size:11px;font-weight:700;transition:all .2s;pointer-events:none}.toast.show{opacity:1;transform:translate(-50%,0)}
+    @media(max-width:850px){body{overflow:auto}.app{min-height:100svh;height:auto;grid-template-rows:62px 1fr auto;padding:0 16px}.main{display:block}main{grid-template-columns:1fr;padding:20px 0 12px;gap:18px}.sidebar{display:grid;grid-template-columns:1fr auto;align-items:end;column-gap:18px}.sidebar h1{font-size:39px;margin-bottom:8px}.eyebrow,.intro,.field-label,.name-box,.controls-hint{grid-column:1}.intro{margin-bottom:13px}.enter{grid-column:2;grid-row:3/6;width:120px}.stage{min-height:50vh;height:53svh}.stage-top{top:12px;left:12px;right:12px}.stage-bottom{left:12px;right:12px;bottom:11px}footer{min-height:104px;align-items:center}.roster{overflow-x:auto;padding:10px 0}.avatar{min-width:142px}.roster-side{display:none}}
+    @media(max-width:480px){.app{padding:0 11px}.sidebar h1{font-size:34px}.sidebar{column-gap:8px}.intro{font-size:11px}.enter{width:103px;padding:12px 8px;font-size:11px}.stage{min-height:420px}.roster{gap:7px}.avatar{min-width:132px;padding-right:8px}.coordinates{font-size:9px}}
+  </style>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand"><div class="brand-mark">✳</div><div>spokojnama<small>mały świat online</small></div></div>
+      <div class="live"><i></i> ŚWIAT OTWARTY</div>
+    </header>
+    <main>
+      <section class="sidebar">
+        <p class="eyebrow">✦ Twoje miejsce na luzie</p>
+        <h1 id="headline">Wbijaj do<br/><span>naszego świata.</span></h1>
+        <p class="intro" id="intro">Wybierz postać, wpisz ksywkę i rozejrzyj się po spokojnym kawałku internetu.</p>
+        <div class="field-label">Twoja ksywka</div>
+        <input class="name-box" id="nickname" maxlength="18" placeholder="np. mały kolec" value="Gość" aria-label="Twoja ksywka" />
+        <button class="enter" id="enter">Wejdź do świata <span aria-hidden="true">↗</span></button>
+        <p class="controls-hint">Ruch: <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> albo strzałki · skok: <span class="key">spacja</span></p>
+      </section>
+      <section class="stage" id="stage" aria-label="Widok trójwymiarowego świata">
+        <div class="stage-top"><span class="world-tag">POKÓJ 01 &nbsp;·&nbsp; ZIELONA POLANA</span><span class="coordinates" id="coords">WYBIERZ POSTAĆ<br/>I WBIJAJ</span></div>
+        <div class="stage-bottom"><span class="tip" id="tip">wybierz swojego ludka ↓</span><span class="selection-badge" id="badge">01 / 04</span></div>
+        <div class="toast" id="toast">Hej, jesteś u siebie 🌿</div>
+      </section>
+      <section class="roster" hidden aria-label="Wybór postaci"></section>
+    </main>
+    <footer>
+      <div class="roster" id="roster">
+        <button class="avatar active" data-id="0" style="--c:#73dcbe"><span class="swatch">◉</span><span><b>Pan w płaszczu</b><small>Cichy obserwator</small></span></button>
+        <button class="avatar" data-id="1" style="--c:#ff8b57"><span class="swatch">✦</span><span><b>Gwiazda</b><small>Trochę blasku</small></span></button>
+        <button class="avatar" data-id="2" style="--c:#8fe064"><span class="swatch">♟</span><span><b>Zielony kolec</b><small>Miły stworek</small></span></button>
+        <button class="avatar" data-id="3" style="--c:#ff6e6c"><span class="swatch">☻</span><span><b>Czerwony stworek</b><small>Mały rozrabiaka</small></span></button>
+      </div>
+      <div class="roster-side">CZTERY POSTACIE<br/>JEDEN SPOKOJNY ŚWIAT</div>
+    </footer>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const characters = [
+      {name:'Pan w płaszczu', file:'czarny-plaszcz.glb', color:0x84e3cf},
+      {name:'Gwiazda', file:'pomaranczowa-gwiazda.glb', color:0xff9a62},
+      {name:'Zielony kolec', file:'zielony-kolec.glb', color:0xa4eb71},
+      {name:'Czerwony stworek', file:'czerwony-stworek.glb', color:0xff7670}
+    ];
+    const stage=document.querySelector('#stage');
+    const scene=new THREE.Scene(); scene.background=null;
+    const camera=new THREE.PerspectiveCamera(36,1,.1,100); camera.position.set(0,4.7,9.3);
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.3; stage.prepend(renderer.domElement);
+    const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.enablePan=false; controls.minDistance=5.5; controls.maxDistance=13; controls.maxPolarAngle=Math.PI*.48; controls.target.set(0,1,0); controls.enabled=false;
+    scene.add(new THREE.HemisphereLight(0xc9f1e7,0x243633,2.1));
+    const key=new THREE.DirectionalLight(0xffefd7,3.2); key.position.set(-4,8,4); key.castShadow=true; key.shadow.mapSize.set(1024,1024); scene.add(key);
+    const rim=new THREE.DirectionalLight(0x5ce8d1,2.2); rim.position.set(5,5,-4); scene.add(rim);
+
+    const floor=new THREE.Mesh(new THREE.CircleGeometry(7.7,96),new THREE.MeshStandardMaterial({color:0x16504a,roughness:.92})); floor.rotation.x=-Math.PI/2; floor.position.y=-.12; floor.receiveShadow=true; scene.add(floor);
+    const inner=new THREE.Mesh(new THREE.CircleGeometry(5.5,72),new THREE.MeshStandardMaterial({color:0x1d6658,roughness:1})); inner.rotation.x=-Math.PI/2; inner.position.y=-.105; inner.receiveShadow=true; scene.add(inner);
+    const edge=new THREE.Mesh(new THREE.TorusGeometry(7.68,.045,8,96),new THREE.MeshStandardMaterial({color:0x59d9b8,emissive:0x174c43,roughness:.4})); edge.rotation.x=Math.PI/2; edge.position.y=-.075; scene.add(edge);
+    const padMat=new THREE.MeshStandardMaterial({color:0x174941,roughness:.7}); const padTopMat=new THREE.MeshStandardMaterial({color:0x277260,roughness:.65});
+    for(let i=0;i<8;i++){const a=i*Math.PI/4, x=Math.cos(a)*4.85,z=Math.sin(a)*4.85;const p=new THREE.Mesh(new THREE.CylinderGeometry(.56,.64,.25,8),padMat);p.position.set(x,.04,z);p.castShadow=true;p.receiveShadow=true;scene.add(p);const t=new THREE.Mesh(new THREE.CylinderGeometry(.43,.48,.05,8),padTopMat);t.position.set(x,.19,z);scene.add(t)}
+    const pebbleMat=new THREE.MeshStandardMaterial({color:0x77bd76,roughness:.9});
+    for(let i=0;i<34;i++){const a=i*2.399,r=3.1+(i%6)*.19;const peb=new THREE.Mesh(new THREE.SphereGeometry(.035+(i%3)*.016,8,6),pebbleMat);peb.position.set(Math.cos(a)*r,-.06,Math.sin(a)*r);scene.add(peb)}
+
+    const loader=new GLTFLoader(), loaded=new Array(characters.length), player=new THREE.Group(); scene.add(player); let active=0, entered=false, jumping=0, jumpV=0; const keys=new Set();
+    const loaderState=document.querySelector('#tip');
+    function showAvatar(i){active=i; document.querySelectorAll('.avatar').forEach(b=>b.classList.toggle('active',Number(b.dataset.id)===i));document.querySelector('#badge').textContent=`0${i+1} / 04`;document.querySelector('#selection-badge')?.remove();player.clear();if(loaded[i]){player.add(loaded[i]); loaded[i].position.set(0,0,0); loaded[i].rotation.set(0,0,0)}else{loaderState.textContent='chwila, ludek już biegnie…'}; }
+    characters.forEach((c,i)=>loader.load(`models/${c.file}`,g=>{const model=g.scene;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});loaded[i]=model;if(i===active){player.clear();player.add(model);model.position.set(0,0,0);loaderState.textContent=entered?'WASD · ruszaj w świat':'wybierz swojego ludka ↓'}},undefined,e=>{console.error('Nie udało się wczytać modelu:',c.file,e);loaderState.textContent='model nie dojechał — odśwież stronę'}));
+    showAvatar(0);
+    document.querySelectorAll('.avatar').forEach(b=>b.addEventListener('click',()=>showAvatar(Number(b.dataset.id))));
+    const nickname=document.querySelector('#nickname'), headline=document.querySelector('#headline'), intro=document.querySelector('#intro'), enterBtn=document.querySelector('#enter'), toast=document.querySelector('#toast');
+    function enterWorld(){entered=true;controls.enabled=true;headline.innerHTML='Już jesteś<br/><span>u siebie.</span>';intro.textContent='Rozejrzyj się, pospaceruj albo po prostu pobądź chwilę. Miło, że wpadłeś.';enterBtn.innerHTML='Wybierz inną postać ↺';document.querySelector('#tip').textContent='WASD · ruszaj w świat';document.querySelector('#coords').innerHTML='W ŚWIECIE<br/>JAK W DOMU';const n=nickname.value.trim()||'Gość';toast.textContent=`Hej ${n}, jesteś u siebie 🌿`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2300)}
+    enterBtn.addEventListener('click',()=>{if(entered){entered=false;controls.enabled=false;headline.innerHTML='Wbijaj do<br/><span>naszego świata.</span>';intro.textContent='Wybierz postać, wpisz ksywkę i rozejrzyj się po spokojnym kawałku internetu.';enterBtn.innerHTML='Wejdź do świata <span aria-hidden="true">↗</span>';document.querySelector('#tip').textContent='wybierz swojego ludka ↓';document.querySelector('#coords').innerHTML='WYBIERZ POSTAĆ<br/>I WBIJAJ'}else enterWorld()});
+    window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());if(e.key===' '&&entered&&jumping===0){jumpV=5.3}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
+    let last=performance.now(); function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
+    const clock=new THREE.Clock();function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.035);if(entered){let dx=0,dz=0;if(keys.has('a')||keys.has('arrowleft'))dx-=1;if(keys.has('d')||keys.has('arrowright'))dx+=1;if(keys.has('w')||keys.has('arrowup'))dz-=1;if(keys.has('s')||keys.has('arrowdown'))dz+=1;if(dx||dz){const l=Math.hypot(dx,dz);dx/=l;dz/=l;player.position.x=THREE.MathUtils.clamp(player.position.x+dx*dt*3.1,-5.7,5.7);player.position.z=THREE.MathUtils.clamp(player.position.z+dz*dt*3.1,-5.7,5.7);player.rotation.y=Math.atan2(dx,dz)}if(jumpV!==0||jumping>0){player.position.y+=jumpV*dt;jumpV-=15*dt;if(player.position.y<0){player.position.y=0;jumpV=0;jumping=0}else jumping=player.position.y}controls.target.lerp(new THREE.Vector3(player.position.x,1+player.position.y,player.position.z),.045);document.querySelector('#coords').innerHTML=`X ${player.position.x.toFixed(1)} &nbsp;·&nbsp; Z ${player.position.z.toFixed(1)}<br/>${nickname.value.trim()||'GOŚĆ'} · ${characters[active].name.toUpperCase()}`}else{player.rotation.y=Math.sin(performance.now()*.00033)*.07}controls.update();renderer.render(scene,camera)}tick();
+  </script>
+</body>
+</html>
+
