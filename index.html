@@ -55,13 +55,14 @@
   <script type="module">
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
     const characters = [
-      {name:'Pan w płaszczu', file:'czarny-plaszcz.glb', color:0x84e3cf},
-      {name:'Gwiazda', file:'pomaranczowa-gwiazda.glb', color:0xff9a62},
-      {name:'Zielony kolec', file:'zielony-kolec.glb', color:0xa4eb71},
-      {name:'Czerwony stworek', file:'czerwony-stworek.glb', color:0xff7670}
+      {name:'Pan w płaszczu', file:'quiet-one.glb', color:0x84e3cf},
+      {name:'Gwiazda', file:'star-sweater.glb', color:0xff9a62},
+      {name:'Zielony kolec', file:'little-sprout.glb', color:0xa4eb71},
+      {name:'Czerwony stworek', file:'red-gremlin.glb', color:0xff7670}
     ];
     const stage=document.querySelector('#stage');
     const scene=new THREE.Scene(); scene.background=null;
@@ -80,18 +81,20 @@
     const pebbleMat=new THREE.MeshStandardMaterial({color:0x77bd76,roughness:.9});
     for(let i=0;i<34;i++){const a=i*2.399,r=3.1+(i%6)*.19;const peb=new THREE.Mesh(new THREE.SphereGeometry(.035+(i%3)*.016,8,6),pebbleMat);peb.position.set(Math.cos(a)*r,-.06,Math.sin(a)*r);scene.add(peb)}
 
-    const loader=new GLTFLoader(), loaded=new Array(characters.length), player=new THREE.Group(); scene.add(player); let active=0, entered=false, jumping=0, jumpV=0; const keys=new Set();
+    const draco=new DRACOLoader();draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+    const loader=new GLTFLoader().setDRACOLoader(draco), loaded=new Array(characters.length), mixers=new Array(characters.length), animationSets=new Array(characters.length), player=new THREE.Group(); scene.add(player); let active=0, entered=false, jumping=0, jumpV=0, currentAnimation=''; const keys=new Set();
     const loaderState=document.querySelector('#tip');
-    function showAvatar(i){active=i; document.querySelectorAll('.avatar').forEach(b=>b.classList.toggle('active',Number(b.dataset.id)===i));document.querySelector('#badge').textContent=`0${i+1} / 04`;document.querySelector('#selection-badge')?.remove();player.clear();if(loaded[i]){player.add(loaded[i]); loaded[i].position.set(0,0,0); loaded[i].rotation.set(0,0,0)}else{loaderState.textContent='chwila, ludek już biegnie…'}; }
-    characters.forEach((c,i)=>loader.load(`models/${c.file}`,g=>{const model=g.scene;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});loaded[i]=model;if(i===active){player.clear();player.add(model);model.position.set(0,0,0);loaderState.textContent=entered?'WASD · ruszaj w świat':'wybierz swojego ludka ↓'}},undefined,e=>{console.error('Nie udało się wczytać modelu:',c.file,e);loaderState.textContent='model nie dojechał — odśwież stronę'}));
+    function setAnimation(name){if(!mixers[active]||!animationSets[active])return;const next=animationSets[active][name];if(!next||currentAnimation===name)return;const previous=animationSets[active][currentAnimation];next.reset().fadeIn(.22).play();if(previous)previous.fadeOut(.22);currentAnimation=name}
+    function showAvatar(i){active=i;currentAnimation='';document.querySelectorAll('.avatar').forEach(b=>b.classList.toggle('active',Number(b.dataset.id)===i));document.querySelector('#badge').textContent=`0${i+1} / 04`;player.clear();if(loaded[i]){player.add(loaded[i]); loaded[i].position.set(0,0,0); loaded[i].rotation.set(0,0,0);setAnimation('Idle · spokojny oddech')}else{loaderState.textContent='chwila, ludek już biegnie…'}; }
+    characters.forEach((c,i)=>loader.load(`models/${c.file}`,g=>{const model=g.scene;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});loaded[i]=model;mixers[i]=new THREE.AnimationMixer(model);animationSets[i]={};for(const clip of g.animations){animationSets[i][clip.name]=mixers[i].clipAction(clip)}if(i===active){player.clear();player.add(model);model.position.set(0,0,0);setAnimation('Idle · spokojny oddech');loaderState.textContent=entered?'WASD · ruszaj w świat':'wybierz swojego ludka ↓'}},undefined,e=>{console.error('Nie udało się wczytać modelu:',c.file,e);loaderState.textContent='model nie dojechał — odśwież stronę'}));
     showAvatar(0);
     document.querySelectorAll('.avatar').forEach(b=>b.addEventListener('click',()=>showAvatar(Number(b.dataset.id))));
     const nickname=document.querySelector('#nickname'), headline=document.querySelector('#headline'), intro=document.querySelector('#intro'), enterBtn=document.querySelector('#enter'), toast=document.querySelector('#toast');
     function enterWorld(){entered=true;controls.enabled=true;headline.innerHTML='Już jesteś<br/><span>u siebie.</span>';intro.textContent='Rozejrzyj się, pospaceruj albo po prostu pobądź chwilę. Miło, że wpadłeś.';enterBtn.innerHTML='Wybierz inną postać ↺';document.querySelector('#tip').textContent='WASD · ruszaj w świat';document.querySelector('#coords').innerHTML='W ŚWIECIE<br/>JAK W DOMU';const n=nickname.value.trim()||'Gość';toast.textContent=`Hej ${n}, jesteś u siebie 🌿`;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2300)}
     enterBtn.addEventListener('click',()=>{if(entered){entered=false;controls.enabled=false;headline.innerHTML='Wbijaj do<br/><span>naszego świata.</span>';intro.textContent='Wybierz postać, wpisz ksywkę i rozejrzyj się po spokojnym kawałku internetu.';enterBtn.innerHTML='Wejdź do świata <span aria-hidden="true">↗</span>';document.querySelector('#tip').textContent='wybierz swojego ludka ↓';document.querySelector('#coords').innerHTML='WYBIERZ POSTAĆ<br/>I WBIJAJ'}else enterWorld()});
     window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());if(e.key===' '&&entered&&jumping===0){jumpV=5.3}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
-    let last=performance.now(); function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
-    const clock=new THREE.Clock();function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.035);if(entered){let dx=0,dz=0;if(keys.has('a')||keys.has('arrowleft'))dx-=1;if(keys.has('d')||keys.has('arrowright'))dx+=1;if(keys.has('w')||keys.has('arrowup'))dz-=1;if(keys.has('s')||keys.has('arrowdown'))dz+=1;if(dx||dz){const l=Math.hypot(dx,dz);dx/=l;dz/=l;player.position.x=THREE.MathUtils.clamp(player.position.x+dx*dt*3.1,-5.7,5.7);player.position.z=THREE.MathUtils.clamp(player.position.z+dz*dt*3.1,-5.7,5.7);player.rotation.y=Math.atan2(dx,dz)}if(jumpV!==0||jumping>0){player.position.y+=jumpV*dt;jumpV-=15*dt;if(player.position.y<0){player.position.y=0;jumpV=0;jumping=0}else jumping=player.position.y}controls.target.lerp(new THREE.Vector3(player.position.x,1+player.position.y,player.position.z),.045);document.querySelector('#coords').innerHTML=`X ${player.position.x.toFixed(1)} &nbsp;·&nbsp; Z ${player.position.z.toFixed(1)}<br/>${nickname.value.trim()||'GOŚĆ'} · ${characters[active].name.toUpperCase()}`}else{player.rotation.y=Math.sin(performance.now()*.00033)*.07}controls.update();renderer.render(scene,camera)}tick();
+    function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
+    const clock=new THREE.Clock();function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.035);let moving=false;if(entered){let dx=0,dz=0;if(keys.has('a')||keys.has('arrowleft'))dx-=1;if(keys.has('d')||keys.has('arrowright'))dx+=1;if(keys.has('w')||keys.has('arrowup'))dz-=1;if(keys.has('s')||keys.has('arrowdown'))dz+=1;if(dx||dz){moving=true;const l=Math.hypot(dx,dz);dx/=l;dz/=l;player.position.x=THREE.MathUtils.clamp(player.position.x+dx*dt*2.7,-5.7,5.7);player.position.z=THREE.MathUtils.clamp(player.position.z+dz*dt*2.7,-5.7,5.7);player.rotation.y=Math.atan2(dx,dz)}if(jumpV!==0||jumping>0){player.position.y+=jumpV*dt;jumpV-=15*dt;if(player.position.y<0){player.position.y=0;jumpV=0;jumping=0}else jumping=player.position.y}controls.target.lerp(new THREE.Vector3(player.position.x,1+player.position.y,player.position.z),.045);document.querySelector('#coords').innerHTML=`X ${player.position.x.toFixed(1)} &nbsp;·&nbsp; Z ${player.position.z.toFixed(1)}<br/>${nickname.value.trim()||'GOŚĆ'} · ${characters[active].name.toUpperCase()}`}else{player.rotation.y=Math.sin(performance.now()*.00033)*.07}setAnimation(moving?'Walk · spacer':'Idle · spokojny oddech');if(mixers[active])mixers[active].update(dt);controls.update();renderer.render(scene,camera)}tick();
   </script>
 </body>
 </html>

@@ -1,29 +1,22 @@
 # spokojnama.online
 
-Mały, przeglądarkowy świat z czterema postaciami zaprojektowanymi w Blenderze 5.3.
+Lekki świat 3D z czterema rigowanymi postaciami. Modele zostały zbudowane i wyrenderowane w Blenderze 5.3, a następnie wyeksportowane jako glTF 2.0 GLB wraz z animacjami Idle i Walk.
 
-## Uruchomienie lokalne
+## Gra
 
-Otwórz folder projektu w terminalu i uruchom prosty serwer plików:
+Strona używa Three.js z jsDelivr. Wybierz postać, wpisz ksywkę i kliknij **Wejdź do świata**. Poruszanie działa na WASD lub strzałkach, a spacja podskakuje. Mysz obraca kamerę.
 
-```bash
-python -m http.server 8000
-```
+## GitHub Pages
 
-Następnie otwórz `http://localhost:8000`. Strona ładuje Three.js z jsDelivr, a modele GLB z katalogu `models/`.
+Repozytorium jest przygotowane do wdrożenia z gałęzi `main` i katalogu `/` (plik `.nojekyll` pozwala serwować pliki GLB bez przetwarzania przez Jekyll). Po pushu GitHub Pages publikuje stronę automatycznie.
 
-## Sterowanie
+## Modele i rig
 
-- Kliknij postać na dole, aby ją wybrać.
-- Wpisz ksywkę i wybierz **Wejdź do świata**.
-- Poruszaj postacią klawiszami WASD lub strzałkami. Spacja podskakuje.
-- Przeciągnij myszą po scenie, aby zmienić widok kamery.
-
-## Modele
-
-`build_models.py` tworzy cztery modele GLB i edytowalną scenę `models/spokojnama-postacie.blend` w Blenderze 5.3. Render podglądowy zapisuje jako `models/podglad-postaci.png`.
+`build_models.py` generuje modele z wagami kości, animacje i edytowalną scenę `models/spokojnama-postacie.blend`:
 
 ```bash
 blender --background --python build_models.py
 ```
+
+Każdy GLB zawiera rig z kośćmi tułowia, głowy, ramion, przedramion, dłoni, ud, łydek i stóp oraz klipy `Idle · spokojny oddech` i `Walk · spacer`.
 
