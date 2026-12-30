@@ -8,5 +8,4 @@ class_name = "GlobalRoom"
 
 [[migrations]]
 tag = "v1"
-new_classes = ["GlobalRoom"]
-
+new_sqlite_classes = ["GlobalRoom"]
