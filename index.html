@@ -1,141 +1,31 @@
 <!doctype html>
 <html lang="pl">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#101a20" />
-  <title>Spokojna Ma — korytarz</title>
-  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
-  <style>
-    :root{--ink:#12191f;--panel:#1a252c;--line:#45545b;--cream:#fff2cf;--muted:#b7c1bc;--gold:#ffcf56;--mint:#b8e4ae;--red:#f47772}
-    *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#18242a;color:var(--cream);font-family:Georgia,'Trebuchet MS',serif}button,input{font:inherit}button{cursor:pointer}
-    #game{position:fixed;inset:0}#game canvas{display:block;width:100%;height:100%}
-    .grain{position:fixed;inset:0;pointer-events:none;opacity:.11;z-index:2;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.24'/%3E%3C/svg%3E")}
-    #start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;background:linear-gradient(180deg,#0d171bcc,#101a20e8)}.panel{width:min(920px,100%);background:linear-gradient(140deg,#25343a,#172329 63%,#152027);border:2px solid #72807a;border-radius:12px;padding:24px 28px 22px;box-shadow:0 20px 70px #0009,inset 0 0 0 5px #0e171c;position:relative}.panel:before{content:"";position:absolute;inset:8px;border:1px solid #ffffff1a;border-radius:6px;pointer-events:none}.eyebrow{font:700 11px 'Trebuchet MS',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#b9dfa9;margin:0 0 8px}.panel h1{font-size:clamp(34px,6vw,58px);letter-spacing:-.05em;line-height:.96;margin:0 0 8px;color:#fff4d8;text-shadow:3px 4px 0 #111b20}.subtitle{font:13px 'Trebuchet MS',sans-serif;color:#c1cbc4;margin:0 0 18px}.setup{display:grid;grid-template-columns:255px 1fr;gap:22px;align-items:end}.label{display:block;font:700 10px 'Trebuchet MS',sans-serif;text-transform:uppercase;letter-spacing:.13em;color:#d4dfd4;margin:0 0 8px}.name{width:100%;height:42px;border-radius:6px;border:1px solid #63736f;background:#101a20;color:var(--cream);padding:0 12px;outline:none;font:15px 'Trebuchet MS',sans-serif}.name:focus{border-color:var(--gold);box-shadow:0 0 0 2px #ffcf5644}.name::placeholder{color:#7d8d89}.valid{height:16px;margin:6px 0 0;font:10px 'Trebuchet MS',sans-serif;color:#9eb0a7}
-    .characters{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.char{height:178px;padding:8px 8px 9px;border-radius:7px;border:1px solid #53635f;background:#101a20;display:flex;flex-direction:column;align-items:center;justify-content:space-between;color:var(--cream);transition:transform .15s,border-color .15s,background .15s}.char:hover{transform:translateY(-3px);border-color:#a9c59d}.char.selected{background:#2b3c3b;border:2px solid var(--gold);box-shadow:0 0 0 3px #ffcf5624}.char img{width:100%;height:128px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 3px 0 #0009)}.char b{font:700 13px 'Trebuchet MS',sans-serif;letter-spacing:.02em}.char small{font:9px 'Trebuchet MS',sans-serif;color:#9caea6;margin-top:3px}
-    .actions{display:flex;align-items:center;justify-content:space-between;margin-top:18px;gap:16px}.help{font:11px/1.5 'Trebuchet MS',sans-serif;color:#aab8b0;max-width:380px}.enter{border:0;border-radius:6px;background:var(--gold);color:#20211b;padding:12px 20px;font:800 13px 'Trebuchet MS',sans-serif;box-shadow:0 4px 0 #a57725;min-width:190px}.enter:hover{filter:brightness(1.07);transform:translateY(-1px)}.enter:active{transform:translateY(3px);box-shadow:0 1px 0 #a57725}
-    #hud{position:fixed;inset:0;z-index:3;pointer-events:none;font-family:'Trebuchet MS',sans-serif;display:none}#hud.active{display:block}.hudtop{display:flex;justify-content:space-between;align-items:flex-start;padding:21px 24px}.card{background:#101a20d9;border:1px solid #dae3c342;border-radius:6px;padding:11px 13px;box-shadow:0 4px 18px #0003}.hp{min-width:205px}.smallcap{font-size:9px;letter-spacing:.15em;font-weight:700;color:#c2d0c7}.hpval{display:flex;align-items:center;gap:9px;margin-top:8px}.hpbar{height:11px;flex:1;background:#482d2e;border:1px solid #a87b6d;border-radius:8px;overflow:hidden}.hpfill{height:100%;width:100%;background:linear-gradient(90deg,#6ec77d,#b7e88f);transition:width .25s}.hpnum{font-size:12px;font-weight:800;color:#d8f0bd;min-width:30px;text-align:right}.coins{display:flex;align-items:center;gap:9px;font:800 14px 'Trebuchet MS',sans-serif}.coinicon{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#573c09;background:radial-gradient(circle at 35% 30%,#fff0a8,#ffbe2f 68%,#9a6810);border:1px solid #ffeb9a;font-size:12px;box-shadow:0 1px 5px #0008}.cross{position:absolute;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%);opacity:.83}.cross:before,.cross:after{content:"";position:absolute;background:#fff2cf;box-shadow:0 0 4px #0b1115}.cross:before{width:10px;height:2px;top:5px;left:1px}.cross:after{height:10px;width:2px;top:1px;left:5px}.bottomleft{position:absolute;left:23px;bottom:22px;display:flex;align-items:center;gap:10px}.portrait{width:46px;height:54px;object-fit:contain;image-rendering:pixelated;background:#101a20e6;border:1px solid #ffffff40;border-radius:6px;padding:2px}.playername{font-size:12px;font-weight:800;text-shadow:0 1px 3px #000}.playerchar{margin-top:3px;font-size:9px;letter-spacing:.1em;color:#c7d4ca;text-transform:uppercase}.hint{position:absolute;bottom:21px;right:22px;text-align:right;color:#e2e8de;font-size:10px;line-height:1.55;text-shadow:0 2px 6px #000;background:#101a20bb;padding:8px 10px;border-radius:5px}.key{display:inline-block;border:1px solid #ffffff61;border-radius:3px;padding:1px 5px;margin:0 1px;background:#ffffff16;font-size:9px}
-    #pause{position:fixed;inset:0;z-index:4;display:none;place-items:center;background:#0810158c}.pausebox{background:#19262c;border:1px solid #71807a;border-radius:8px;padding:20px 26px;text-align:center;box-shadow:0 18px 55px #0008}.pausebox b{display:block;font-size:22px;margin-bottom:8px}.pausebox span{font:11px 'Trebuchet MS',sans-serif;color:#c2cec5}.notify{position:fixed;top:84px;left:50%;transform:translate(-50%,-10px);opacity:0;z-index:4;background:#132127e8;border:1px solid #fff4cf66;border-radius:6px;padding:10px 15px;font:700 12px 'Trebuchet MS',sans-serif;transition:.2s;pointer-events:none}.notify.on{opacity:1;transform:translate(-50%,0)}
-    @media(max-width:720px){#start{padding:10px;overflow:auto;align-items:start}.panel{padding:20px 14px}.setup{grid-template-columns:1fr;gap:12px}.characters{gap:6px}.char{height:142px;padding:6px 4px}.char img{height:100px}.char b{font-size:10px}.char small{font-size:8px}.actions{align-items:flex-start;flex-direction:column}.enter{width:100%}.hp{min-width:150px}.hudtop{padding:12px}.bottomleft{left:12px;bottom:14px}.hint{right:12px;bottom:14px;font-size:8px}.portrait{width:38px;height:45px}}
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spokojnama Online · prototyp</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#85b9df;color:#f7f5e9;font:15px system-ui,Segoe UI,sans-serif}#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}#start{position:fixed;inset:0;display:grid;place-items:center;background:#15283899;z-index:3;padding:16px}.box{width:min(440px,100%);background:#15232bea;border:1px solid #ffffff3b;border-radius:12px;padding:22px;box-shadow:0 12px 40px #0005}.box h1{margin:0 0 4px;font-size:26px}.box p{margin:0 0 16px;color:#c5d5df}.label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px;color:#b9d1de}input,button{font:inherit;border-radius:7px;border:1px solid #ffffff40;padding:10px;background:#0d1922;color:#fff}input{width:100%}button{cursor:pointer}button:hover{filter:brightness(1.2)}.chars{display:flex;gap:6px;flex-wrap:wrap}.chars button{flex:1;min-width:78px;font-size:12px}.chars .selected{outline:2px solid #98e3ff;background:#244456}.online{display:grid;grid-template-columns:1fr 1fr;gap:7px}.online input{grid-column:1/-1}.primary{width:100%;margin-top:14px;background:#a4e86c;color:#15232b;border:0;font-weight:800}.status{font-size:12px;min-height:17px;margin-top:8px;color:#b8d8e6}#hud{display:none;position:fixed;inset:0;pointer-events:none;z-index:2}.hudtop{display:flex;justify-content:space-between;padding:14px;gap:8px}.pill{background:#10202bd9;border:1px solid #ffffff3b;padding:10px 12px;border-radius:8px;font-weight:700}.hpbar{display:inline-block;width:120px;height:10px;background:#552f30;border-radius:8px;margin-left:8px;overflow:hidden;vertical-align:middle}.hpbar i{display:block;width:100%;height:100%;background:#79df83}.hint{position:absolute;bottom:14px;left:14px}.room{position:absolute;top:68px;left:14px;font-size:12px}.cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px;text-shadow:0 1px 5px #000}
+@media(max-width:500px){.box{padding:17px}.box h1{font-size:23px}.hpbar{width:75px}.pill{padding:8px;font-size:12px}}
+</style>
 </head>
-<body>
-  <div id="game" aria-label="Gra z widokiem pierwszoosobowym"></div><div class="grain"></div>
-  <section id="start">
-    <div class="panel">
-      <p class="eyebrow">Spokojna Ma · korytarz 01</p>
-      <h1>Wybierz, kim dziś jesteś.</h1>
-      <p class="subtitle">Złap kilka monet, przejdź się po szkole i patrz uważnie przed siebie.</p>
-      <div class="setup">
-        <div>
-          <label class="label" for="nickname">Twój nick · 5–20 liter</label>
-          <input class="name" id="nickname" minlength="5" maxlength="20" pattern="[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż]{5,20}" autocomplete="off" placeholder="np. spokojnygracz" value="" required />
-          <p class="valid" id="nickhint">Tylko litery, od 5 do 20.</p>
-        </div>
-        <div>
-          <span class="label">Wybierz postać</span>
-          <div class="characters" id="characters">
-            <button type="button" class="char selected" data-id="0"><img src="assets/characters/jeremiasz_portrait.png" alt="Jeremiasz" /><span><b>Jeremiasz</b><small>01 · Cichy gość</small></span></button>
-            <button type="button" class="char" data-id="1"><img src="assets/characters/burger_portrait.png" alt="Burger" /><span><b>Burger</b><small>02 · Gwiazda</small></span></button>
-            <button type="button" class="char" data-id="2"><img src="assets/characters/chase_portrait.png" alt="Chase" /><span><b>Chase</b><small>03 · Zielony kolec</small></span></button>
-            <button type="button" class="char" data-id="3"><img src="assets/characters/wiesniak_portrait.png" alt="Wieśniak" /><span><b>Wieśniak</b><small>04 · Czerwony stworek</small></span></button>
-          </div>
-        </div>
-      </div>
-      <div class="actions"><div class="help">Mysz obraca widok · <span class="key">W A S D</span> chodzenie · <span class="key">E</span> moneta · <span class="key">ESC</span> pauza</div><button class="enter" id="enter">WEJDŹ DO KORYTARZA&nbsp; →</button></div>
-    </div>
-  </section>
-  <div id="hud">
-    <div class="hudtop"><div class="card hp"><div class="smallcap">ZDROWIE</div><div class="hpval"><div class="hpbar"><div class="hpfill" id="hpfill"></div></div><span class="hpnum" id="hpnum">100</span></div></div><div class="card coins"><span class="coinicon">¢</span><span>MONETY</span><b id="coinCount">0</b></div></div>
-    <div class="cross"></div>
-    <div class="bottomleft card"><img class="portrait" id="portrait" src="assets/characters/jeremiasz_portrait.png" alt="" /><div><div class="playername" id="playername"></div><div class="playerchar" id="playerchar">JEREMIASZ</div></div></div>
-    <div class="hint"><span class="key">W A S D</span> chodzenie<br/><span class="key">E</span> podnieś monetę &nbsp;·&nbsp; <span class="key">ESC</span> pauza</div>
-  </div>
-  <div id="pause"><div class="pausebox"><b>PAUZA</b><span>Kliknij ekran, żeby wrócić do korytarza.</span></div></div>
-  <div class="notify" id="notify">Moneta! +1</div>
-  <script type="module">
-    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
-    import { PointerLockControls } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/PointerLockControls.js';
-
-    const roster=[
-      {name:'Jeremiasz',file:'jeremiasz',color:0x56514a},
-      {name:'Burger',file:'burger',color:0xf16a16},
-      {name:'Chase',file:'chase',color:0x318822},
-      {name:'Wieśniak',file:'wiesniak',color:0xe72725}
-    ];
-    const root=document.querySelector('#game'), scene=new THREE.Scene();scene.background=new THREE.Color(0x87989a);scene.fog=new THREE.Fog(0x87989a,22,55);
-    const camera=new THREE.PerspectiveCamera(73,innerWidth/innerHeight,.08,85);camera.position.set(0,1.66,6.6);
-    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;root.appendChild(renderer.domElement);
-    const controls=new PointerLockControls(camera,renderer.domElement);scene.add(controls.getObject());
-    scene.add(new THREE.HemisphereLight(0xffedc4,0x354752,1.35));
-    const sun=new THREE.DirectionalLight(0xffe6ba,1.8);sun.position.set(-5,9,3);scene.add(sun);
-    const hall=new THREE.Group();scene.add(hall);
-    const mat=(color,rough=.8,extra={})=>new THREE.MeshStandardMaterial({color,roughness:rough,...extra});
-    const floor=mat(0x586666,.94),wall=mat(0xc4bda8,.91),trim=mat(0x42545a,.75),doorMat=mat(0x5d665b,.8),ceiling=mat(0x9ca49a,.92),tile=mat(0x839087,.8),lamp=mat(0xffe8a4,.25,{emissive:0xffd47b,emissiveIntensity:1.7});
-    function box(name,size,pos,material,parent=hall){const m=new THREE.Mesh(new THREE.BoxGeometry(...size),material);m.name=name;m.position.set(...pos);m.castShadow=false;m.receiveShadow=true;parent.add(m);return m}
-    box('Hall floor',[9.6,.18,58],[0,-.12,-20],floor);box('Hall ceiling',[9.6,.18,58],[0,3.55,-20],ceiling);box('Left wall',[.25,3.7,58],[-4.82,1.72,-20],wall);box('Right wall',[.25,3.7,58],[4.82,1.72,-20],wall);
-    box('Left skirting',[.3,.24,58],[-4.69,.13,-20],trim);box('Right skirting',[.3,.24,58],[4.69,.13,-20],trim);
-    for(let i=0;i<30;i++){const z=7-i*1.9;box('Floor joint',[9.58,.018,.025],[0,-.02,z],tile)}
-    function signTexture(text,bg='#304247',fg='#fff0c8'){
-      const c=document.createElement('canvas');c.width=512;c.height=180;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);x.strokeStyle='#e7d8a4';x.lineWidth=8;x.strokeRect(8,8,496,164);x.fillStyle=fg;x.font='bold 58px Trebuchet MS';x.textAlign='center';x.textBaseline='middle';x.fillText(text,256,92);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshBasicMaterial({map:t})
-    }
-    const classroomLabels=['SALA 01','BIBLIOTEKA','SALA 02','PRACOWNIA','SALA 03','STOŁÓWKA','SALA 04','WYJŚCIE'];
-    classroomLabels.forEach((text,i)=>{
-      const z=3-i*6.4;for(const side of [-1,1]){
-        const x=side*4.64;box('Classroom door',[.12,2.52,1.65],[x,1.28,z+(side<0?.95:0)],doorMat);
-        box('Door window',[.025,.58,.72],[x-side*.07,1.77,z+(side<0?.95:0)],mat(0x718a87,.38,{emissive:0x1d3430,emissiveIntensity:.3}));
-        box('Door knob',[.07,.08,.08],[x-side*.14,.96,z+(side<0?.95:0)-.58],mat(0xc9a650,.28,{metalness:.65}));
-        const board=new THREE.Mesh(new THREE.PlaneGeometry(1.75,.62),signTexture(text));board.position.set(side*(4.46),2.72,z+(side<0?.95:0));board.rotation.y=side<0?-Math.PI/2:Math.PI/2;hall.add(board)
-      }
-    });
-    for(let i=0;i<10;i++){
-      const z=5-i*5.7;box('Fluorescent frame',[1.65,.08,.58],[0,3.39,z],trim);box('Fluorescent light',[1.42,.035,.42],[0,3.33,z],lamp);
-      const light=new THREE.PointLight(0xffe2ad,24,8,1.8);light.position.set(0,3.0,z);hall.add(light)
-    }
-    // A few low cupboards and classroom noticeboards break up the long corridor.
-    for(let i=0;i<6;i++){
-      const z=-4-i*8;for(const side of [-1,1]){
-        box('Low locker',[.46,1.2,2.15],[side*4.26,.62,z],mat(side<0?0x536b6a:0x6a705d,.7));
-        for(let k=0;k<3;k++)box('Locker vent',[.02,.04,.62],[side*4.0,.92+k*.12,z],trim)
-      }
-    }
-
-    const texLoader=new THREE.TextureLoader(),sprites=[];
-    roster.forEach((person,i)=>{
-      const texture=texLoader.load(`assets/characters/${person.file}_walk.png`);texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.wrapS=THREE.RepeatWrapping;texture.wrapT=THREE.ClampToEdgeWrapping;texture.repeat.set(.25,1);texture.offset.set(0,0);
-      const material=new THREE.SpriteMaterial({map:texture,transparent:true,alphaTest:.04,depthWrite:false,toneMapped:false});const sprite=new THREE.Sprite(material);const aspect=(texture.image?.width?texture.image.width/4:300)/(texture.image?.height||672);sprite.scale.set(2.35*aspect,2.35,1);sprite.position.set([-1.9,1.8,-1.7,1.9][i],1.18,[-10,-18,-27,-37][i]);scene.add(sprite);
-      const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:signTexture(person.name,'#142228','#fff0c8').map,transparent:true,depthWrite:false}));tag.scale.set(1.35,.38,1);tag.position.set(0,2.55,0);sprite.add(tag);
-      const routes=[[[ -1.9,-10],[1.1,-13],[-.8,-17]],[[1.8,-18],[-1.4,-21],[.9,-24]],[[-1.7,-27],[1.4,-30],[-1.4,-33]],[[1.9,-37],[-1.2,-34],[1.2,-31]]][i];
-      sprites.push({sprite,texture,routes,target:1,speed:.48+i*.035,phase:i*.9})
-    });
-    const coins=[];const coinMat=mat(0xffc33c,.28,{metalness:.62,emissive:0x5b3904,emissiveIntensity:.26});
-    for(let i=0;i<18;i++){
-      const z=-3-i*2.35,x=[-2.7,-1.15,1.25,2.8][i%4];const coin=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.065,24),coinMat);coin.rotation.x=Math.PI/2;coin.position.set(x,.52,z);coin.name='coin';scene.add(coin);coins.push({mesh:coin,got:false,phase:i*.7})
-    }
-    let chosen=0,nick='';const menu=document.querySelector('#start'),hud=document.querySelector('#hud'),pause=document.querySelector('#pause'),notify=document.querySelector('#notify'),nickname=document.querySelector('#nickname');
-    document.querySelectorAll('.char').forEach(button=>button.addEventListener('click',()=>{chosen=Number(button.dataset.id);document.querySelectorAll('.char').forEach(x=>x.classList.toggle('selected',x===button));document.querySelector('#portrait').src=`assets/characters/${roster[chosen].file}_portrait.png`;document.querySelector('#playerchar').textContent=roster[chosen].name.toUpperCase()}));
-    document.querySelector('#enter').addEventListener('click',()=>{
-      nick=nickname.value.trim();nickname.setCustomValidity('');
-      if(!/^[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż]{5,20}$/.test(nick)){nickname.setCustomValidity('Nick ma mieć 5–20 liter, bez spacji i cyfr.');nickname.reportValidity();return}
-      document.querySelector('#playername').textContent=nick;document.querySelector('#playerchar').textContent=roster[chosen].name.toUpperCase();document.querySelector('#portrait').src=`assets/characters/${roster[chosen].file}_portrait.png`;
-      menu.style.display='none';hud.classList.add('active');controls.lock()
-    });
-    nickname.addEventListener('input',()=>nickname.setCustomValidity(''));
-    controls.addEventListener('lock',()=>pause.style.display='none');
-    controls.addEventListener('unlock',()=>{if(menu.style.display==='none')pause.style.display='grid'});
-    pause.addEventListener('click',()=>controls.lock());
-    const keys=new Set();window.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='KeyE'&&controls.isLocked)collectNearby()});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
-    renderer.domElement.addEventListener('click',()=>{if(menu.style.display==='none'&&!controls.isLocked)controls.lock()});
-    let coinCount=0;function collectNearby(){let best=null,dist=1.5;for(const item of coins){if(item.got)continue;const d=item.mesh.position.distanceTo(camera.position);if(d<dist){best=item;dist=d}}if(best){best.got=true;scene.remove(best.mesh);coinCount++;document.querySelector('#coinCount').textContent=coinCount;notify.textContent='Moneta! +1';notify.classList.add('on');setTimeout(()=>notify.classList.remove('on'),700)}}
-    function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);
-    const clock=new THREE.Clock(),forward=new THREE.Vector3(),right=new THREE.Vector3();let animTime=0;
-    function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.04);animTime+=dt;
-      if(controls.isLocked){const z=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0),x=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);if(z||x){const length=Math.hypot(x,z),speed=3.0*dt;controls.moveForward(z/length*speed);controls.moveRight(x/length*speed);const p=controls.getObject().position;p.x=THREE.MathUtils.clamp(p.x,-4.05,4.05);p.z=THREE.MathUtils.clamp(p.z,-48,5);p.y=1.66}}
-      for(const npc of sprites){const target=npc.routes[npc.target],p=npc.sprite.position,dx=target[0]-p.x,dz=target[1]-p.z,len=Math.hypot(dx,dz);if(len<.22)npc.target=(npc.target+1)%npc.routes.length;else{p.x+=dx/len*npc.speed*dt;p.z+=dz/len*npc.speed*dt}p.y=1.18+Math.sin(animTime*7+npc.phase)*.055;npc.texture.offset.x=(Math.floor(animTime*7+npc.phase)%4)/4}
-      for(const item of coins){if(!item.got){item.mesh.rotation.z+=dt*.85;item.mesh.position.y=.52+Math.sin(animTime*2+item.phase)*.035}}
-      renderer.render(scene,camera)
-    }frame();
-  </script>
-</body>
-</html>
+<body><div id="game"></div>
+<section id="start"><div class="box"><h1>Spokojnama · prototyp</h1><p>Baseplate, spacer i monety. Wybierz nick i postać.</p>
+<label class="label" for="nick">Nick (5–20 liter)</label><input id="nick" maxlength="20" minlength="5" placeholder="Twój nick" autocomplete="off">
+<span class="label">Postać</span><div class="chars"><button class="selected" data-file="jeremiasz">Jeremiasz</button><button data-file="burger">Burger</button><button data-file="chase">Chase</button><button data-file="wiesniak">Wieśniak</button></div>
+<span class="label">Online · utwórz pokój albo wpisz kod znajomego</span><div class="online"><button id="host">Utwórz pokój</button><input id="roomCode" placeholder="Kod pokoju"><button id="join">Dołącz do pokoju</button><button id="offline">Graj solo</button></div><div class="status" id="status">Solo możesz wejść od razu. Online używa darmowego sygnalizatora PeerJS.</div>
+</div></section>
+<div id="hud"><div class="hudtop"><div class="pill">HP <span class="hpbar"><i></i></span> 100</div><div class="pill">🟡 Monety <b id="count">0</b></div></div><div class="pill room" id="roomHud">Solo</div><div class="cross">+</div><div class="pill hint">WASD · ruch &nbsp; E · zbierz monetę &nbsp; ESC · pauza</div></div>
+<script type="module">
+import * as THREE from 'three';import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x87b9dd);scene.fog=new THREE.Fog(0x87b9dd,70,130);const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,8);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;document.querySelector('#game').append(renderer.domElement);const controls=new PointerLockControls(camera,renderer.domElement);scene.add(controls.getObject());scene.add(new THREE.HemisphereLight(0xdff4ff,0x55715a,2));const sun=new THREE.DirectionalLight(0xfff1cc,2.1);sun.position.set(-15,25,10);scene.add(sun);
+const ground=new THREE.Mesh(new THREE.BoxGeometry(90,.3,90),new THREE.MeshStandardMaterial({color:0x69a75d,roughness:1}));ground.position.set(0,-.16,-20);scene.add(ground);const grid=new THREE.GridHelper(90,18,0x477b43,0x477b43);grid.position.set(0,.01,-20);scene.add(grid);const bounds=[-64,24];
+const coins=[];for(let i=0;i<24;i++){let a=i*2.399,r=5+(i%6)*5;const m=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.09,18),new THREE.MeshStandardMaterial({color:0xffc837,metalness:.55,roughness:.25,emissive:0x5c3900}));m.rotation.x=Math.PI/2;m.position.set(Math.cos(a)*r,.55,-20+Math.sin(a)*r);scene.add(m);coins.push(m)}
+let nick='',file='jeremiasz',peer=null,hostMode=false,links=[],remotes=new Map(),coinCount=0;const status=document.querySelector('#status'),codeInput=document.querySelector('#roomCode');
+document.querySelectorAll('.chars button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chars button').forEach(x=>x.classList.toggle('selected',x===b));file=b.dataset.file});function openGame(){nick=document.querySelector('#nick').value.trim();if(!/^[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż]{5,20}$/.test(nick)){status.textContent='Nick: wpisz 5–20 liter bez spacji i cyfr.';return}document.querySelector('#start').style.display='none';document.querySelector('#hud').style.display='block';document.querySelector('#roomHud').textContent=peer?'Pokój '+peer.id:'Solo';controls.lock()}
+function roomCode(){return 'sm'+Math.random().toString(36).slice(2,9)}function hostRoom(){hostMode=true;const id=roomCode();peer=new Peer(id);peer.on('open',()=>{codeInput.value=id;status.textContent='Pokój gotowy. Wyślij kod: '+id});peer.on('connection',bind);peer.on('error',e=>status.textContent='Online niedostępne: '+e.type)}function joinRoom(){const id=codeInput.value.trim();if(!id){status.textContent='Wpisz kod pokoju.';return}hostMode=false;peer=new Peer();peer.on('open',()=>{const c=peer.connect(id);bind(c);c.on('open',()=>status.textContent='Połączono online.')});peer.on('error',e=>status.textContent='Nie udało się połączyć: '+e.type)}function bind(c){links.push(c);c.on('data',d=>{if(d.kind==='player'){setRemote(d);if(hostMode)links.forEach(x=>{if(x!==c&&x.open)x.send(d)})}});c.on('close',()=>{remotes.delete(c.peer)})}
+document.querySelector('#host').onclick=hostRoom;document.querySelector('#join').onclick=joinRoom;document.querySelector('#offline').onclick=openGame;document.querySelector('#nick').addEventListener('keydown',e=>{if(e.key==='Enter')openGame()});
+function setRemote(d){if(!remotes.has(d.id)){const t=new THREE.TextureLoader().load('assets/characters/'+d.file+'_walk.png');t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.repeat.set(.25,1);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,alphaTest:.04,depthWrite:false,toneMapped:false}));s.scale.set(.9,1.9,1);scene.add(s);remotes.set(d.id,{sprite:s,texture:t})}const r=remotes.get(d.id);r.sprite.position.set(d.x,1,-d.z);r.texture.offset.x=(d.frame%4)/4;r.sprite.userData.nick=d.nick}
+const keys=new Set();addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='KeyE'&&controls.isLocked){const p=controls.getObject().position;let i=coins.findIndex(c=>c.visible&&c.position.distanceTo(p)<2);if(i>=0){coins[i].visible=false;document.querySelector('#count').textContent=++coinCount}}});addEventListener('keyup',e=>keys.delete(e.code));renderer.domElement.onclick=()=>{if(document.querySelector('#start').style.display==='none'&&!controls.isLocked)controls.lock()};let lastSend=0,t=0;function frame(){requestAnimationFrame(frame);const dt=Math.min(.04,clock.getDelta());t+=dt;if(controls.isLocked){const f=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),s=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);if(f||s){let q=Math.hypot(f,s);controls.moveForward(f/q*5*dt);controls.moveRight(s/q*5*dt);const p=controls.getObject().position;p.x=THREE.MathUtils.clamp(p.x,-43,43);p.z=THREE.MathUtils.clamp(p.z,bounds[0],bounds[1]);p.y=1.7}}coins.forEach((c,i)=>{if(c.visible){c.rotation.z+=dt;c.position.y=.55+Math.sin(t*2+i)*.08}});if(peer&&controls.isLocked&&t-lastSend>.08){lastSend=t;const p=controls.getObject().position,d={kind:'player',id:peer.id,nick,file,x:p.x,y:p.y,z:p.z,frame:Math.floor(t*8)%4};links.forEach(c=>{if(c.open)c.send(d)})}renderer.render(scene,camera)}const clock=new THREE.Clock();frame();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
 
