@@ -1,0 +1,9 @@
+name = "spokojnama-online"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-30"
+
+[[durable_objects.bindings]]
+name = "GAME_ROOM"
+class_name = "GlobalRoom"
+script_name = "spokojnama-global"
+

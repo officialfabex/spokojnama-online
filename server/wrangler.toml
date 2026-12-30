@@ -1,0 +1,12 @@
+name = "spokojnama-global"
+main = "src/index.js"
+compatibility_date = "2026-12-30"
+
+[[durable_objects.bindings]]
+name = "GLOBAL_ROOM"
+class_name = "GlobalRoom"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["GlobalRoom"]
+

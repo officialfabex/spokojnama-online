@@ -1,5 +1,8 @@
 # Spokojnama Online
 
-Prosty prototyp 3D na płaskiej baseplate. Ruch WASD, HP, monety oraz pokoje online z kodem przez PeerJS.
+Prosty prototyp 3D na płaskiej baseplate. Ruch WASD, HP, monety i jeden wspólny serwer WebSocket oparty o Cloudflare Durable Objects.
 
-Otwórz `index.html` bez procesu budowania.
+## Cloudflare
+
+Pages obsługuje stronę i `functions/api/online.js`. Globalny serwer Durable Object jest osobnym Workerem w `server/` (`spokojnama-global`). Wdróż ten Worker z katalogu `server`, a potem w Pages dodaj Durable Object binding `GAME_ROOM` do klasy `GlobalRoom` z Workera `spokojnama-global` i uruchom ponowne wdrożenie.
+
