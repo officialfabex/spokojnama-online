@@ -6,3 +6,15 @@ Prosty prototyp 3D na płaskiej baseplate. Ruch WASD, HP, monety i jeden wspóln
 
 Pages obsługuje stronę i `functions/api/online.js`. Globalny serwer Durable Object jest osobnym Workerem w `server/` (`spokojnama-global`). Wdróż ten Worker z katalogu `server`, a potem w Pages dodaj Durable Object binding `GAME_ROOM` do klasy `GlobalRoom` z Workera `spokojnama-global` i uruchom ponowne wdrożenie.
 
+
+
+## Panel administratora
+
+Panel jest dostępny pod adresem `/#admin`. API jest chronione sekretem `ADMIN_TOKEN` przechowywanym wyłącznie po stronie Workera Durable Objects — nie wpisuj go do plików strony ani repozytorium.
+
+1. W terminalu przejdź do katalogu `server`.
+2. Ustaw długi, losowy token poleceniem `npx wrangler secret put ADMIN_TOKEN`.
+3. Wdróż Worker poleceniem `npx wrangler deploy`.
+4. Otwórz `https://spokojnama-online.pages.dev/#admin` i zaloguj się tym tokenem.
+
+Panel pokazuje nicki i identyfikatory graczy, umożliwia wyrzucenie gracza, ban IP, unban oraz zatrzymanie i ponowne uruchomienie serwera. Adresy IP są przechowywane jako HMAC-SHA-256 z kluczem ADMIN_TOKEN; panel nigdy nie wyświetla surowych adresów. Ban IP obejmuje połączenia z tego samego publicznego adresu IP.
