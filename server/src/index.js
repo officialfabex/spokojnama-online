@@ -14,7 +14,7 @@ export class GlobalRoom {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  webSocketMessage(socket, message) {
+  async webSocketMessage(socket, message) {
     let payload;
     try {
       payload = typeof message === "string" ? JSON.parse(message) : JSON.parse(new TextDecoder().decode(message));
@@ -22,7 +22,32 @@ export class GlobalRoom {
       return;
     }
     let data;
-    if (payload.kind === "player" && typeof payload.id === "string") {
+    if (payload.kind === "lootSync" && socket.deserializeAttachment()?.id === payload.id) {
+      const bucket = Math.floor(Date.now() / 600000);
+      let state = await this.ctx.storage.get("lootState");
+      if (!state || state.bucket !== bucket) {
+        state = { bucket, taken: [] };
+        await this.ctx.storage.put("lootState", state);
+      }
+      try { socket.send(JSON.stringify({ kind: "lootState", bucket, taken: state.taken })); } catch {}
+      return;
+    } else if (payload.kind === "lootTake" && socket.deserializeAttachment()?.id === payload.id) {
+      const bucket = Math.floor(Date.now() / 600000);
+      let state = await this.ctx.storage.get("lootState");
+      if (!state || state.bucket !== bucket) state = { bucket, taken: [] };
+      const containerId = typeof payload.containerId === "string" && payload.containerId.length <= 64 ? payload.containerId : "";
+      const validItem = ["coins", "spray", "burger", "kebab", "fries", "apple", "glock", "bomb"].includes(payload.item);
+      const accepted = Boolean(containerId && validItem && payload.bucket === bucket && !state.taken.includes(containerId));
+      if (accepted) {
+        state.taken.push(containerId);
+        await this.ctx.storage.put("lootState", state);
+      }
+      const reply = JSON.stringify({ kind: "lootTaken", bucket, containerId, by: payload.id, accepted });
+      for (const client of this.ctx.getWebSockets()) {
+        try { client.send(reply); } catch {}
+      }
+      return;
+    } else if (payload.kind === "player" && typeof payload.id === "string") {
       socket.serializeAttachment({ id: payload.id });
       data = JSON.stringify(payload);
     } else if (payload.kind === "chat" && typeof payload.nick === "string" && typeof payload.text === "string") {
@@ -37,6 +62,8 @@ export class GlobalRoom {
         data = JSON.stringify({ kind: "action", action: "bomb", id: payload.id, x: payload.x, z: payload.z });
       } else if (payload.action === "spray" && [payload.x, payload.z].every(Number.isFinite) && Number.isInteger(payload.color) && payload.color >= 1 && payload.color <= 9) {
         data = JSON.stringify({ kind: "action", action: "spray", id: payload.id, x: payload.x, z: payload.z, color: payload.color });
+      } else if (payload.action === "footballKick" && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
+        data = JSON.stringify({ kind: "action", action: "footballKick", id: payload.id, x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz });
       } else return;
     } else if (payload.kind === "hit" && socket.deserializeAttachment()?.id === payload.id && typeof payload.target === "string") {
       data = JSON.stringify({ kind: "hit", target: payload.target, damage: Math.min(25, Math.max(0, Number(payload.damage) || 0)) });
