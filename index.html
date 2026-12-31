@@ -269,6 +269,16 @@ function clearItemGroup(root){
     });
   }
 }
+function centerHeldModel(model){
+  model.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(model);
+  if(!bounds.isEmpty()){
+    const center=bounds.getCenter(new THREE.Vector3());
+    model.position.sub(center);
+    model.updateMatrixWorld(true);
+  }
+  return model;
+}
 function updateHeldItem(){
   const type=inventory[selectedSlot]||'';
   if(type===heldItemType)return;
@@ -276,6 +286,7 @@ function updateHeldItem(){
   if(type){
     const model=itemModel(type);
     model.scale.setScalar(type==='glock'?.48:type==='bottle'?.58:.52);
+    centerHeldModel(model);
     heldItemRoot.add(model);
   }
   heldItemRoot.visible=!!type&&controls.isLocked;
@@ -325,7 +336,7 @@ function setRemote(d){
   if(held!==r.heldType){
     if(r.heldModel){scene.remove(r.heldModel);clearItemGroup(r.heldModel)}
     r.heldType=held;r.heldModel=held?itemModel(held):null;
-    if(r.heldModel){r.heldModel.scale.setScalar(held==='bottle'?.58:.52);scene.add(r.heldModel)}
+    if(r.heldModel){r.heldModel.scale.setScalar(held==='bottle'?.58:.52);centerHeldModel(r.heldModel);scene.add(r.heldModel)}
   }
 }
 
