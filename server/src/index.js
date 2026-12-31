@@ -1,17 +1,69 @@
 export class GlobalRoom {
-  constructor(ctx) {
-    this.ctx = ctx;
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+
+  async ipHash(ip) {
+    if (!ip || !this.env?.ADMIN_TOKEN) return "";
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(this.env.ADMIN_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(ip));
+    return Array.from(new Uint8Array(sig)).map(x => x.toString(16).padStart(2, "0")).join("");
   }
 
   async fetch(request) {
-    if (request.headers.get("Upgrade") !== "websocket") {
-      return new Response("Spokojnama global server online", { status: 200 });
+    const url = new URL(request.url);
+    if (url.pathname === "/api/admin" && request.headers.get("Upgrade") !== "websocket") return this.adminRequest(request);
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("Spokojnama global server online", { status: 200 });
+    if (await this.ctx.storage.get("serverPaused")) return new Response("Server temporarily shut down", { status: 503 });
+    const ip = request.headers.get("CF-Connecting-IP") || "";
+    const hash = await this.ipHash(ip);
+    if (hash) {
+      const bans = await this.ctx.storage.get("ipBans") || [];
+      if (bans.some(b => b.hash === hash)) return new Response("Access denied", { status: 403 });
     }
-    const pair = new WebSocketPair();
-    const client = pair[0];
-    const server = pair[1];
+    const pair = new WebSocketPair(), client = pair[0], server = pair[1];
+    server.serializeAttachment({ ipHash: hash });
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async adminRequest(request) {
+    const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+    if (!this.env?.ADMIN_TOKEN || token !== this.env.ADMIN_TOKEN) return Response.json({ error: "Unauthorized" }, { status: this.env?.ADMIN_TOKEN ? 401 : 503 });
+    if (request.method === "GET") {
+      const players = this.ctx.getWebSockets().map(ws => {
+        const a = ws.deserializeAttachment() || {};
+        return { id: a.id || "", nick: a.nick || "Gracz", joinedAt: a.joinedAt || 0 };
+      }).filter(p => p.id);
+      const bans = (await this.ctx.storage.get("ipBans") || []).map(({ id, nick, createdAt }) => ({ id, nick, createdAt }));
+      return Response.json({ players, bans, paused: Boolean(await this.ctx.storage.get("serverPaused")) });
+    }
+    if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    let body; try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
+    if (body.action === "kick" || body.action === "ban") {
+      const target = this.ctx.getWebSockets().find(ws => ws.deserializeAttachment()?.id === body.playerId);
+      if (!target) return Response.json({ error: "Player not found" }, { status: 404 });
+      const a = target.deserializeAttachment() || {};
+      if (body.action === "ban") {
+        if (!a.ipHash) return Response.json({ error: "IP unavailable for this connection" }, { status: 409 });
+        const bans = await this.ctx.storage.get("ipBans") || [];
+        if (!bans.some(b => b.hash === a.ipHash)) bans.push({ id: crypto.randomUUID(), hash: a.ipHash, nick: String(a.nick || "Gracz").slice(0, 20), createdAt: Date.now() });
+        await this.ctx.storage.put("ipBans", bans);
+      }
+      try { target.close(4001, body.action === "ban" ? "IP banned" : "Kicked by admin"); } catch {}
+      return Response.json({ ok: true });
+    }
+    if (body.action === "unban") {
+      const bans = await this.ctx.storage.get("ipBans") || [];
+      const next = bans.filter(b => b.id !== body.banId);
+      if (next.length === bans.length) return Response.json({ error: "Ban not found" }, { status: 404 });
+      await this.ctx.storage.put("ipBans", next);
+      return Response.json({ ok: true });
+    }
+    if (body.action === "shutdown" || body.action === "resume") {
+      await this.ctx.storage.put("serverPaused", body.action === "shutdown");
+      if (body.action === "shutdown") for (const ws of this.ctx.getWebSockets()) { try { ws.close(4002, "Server shutdown by admin"); } catch {} }
+      return Response.json({ ok: true, paused: body.action === "shutdown" });
+    }
+    return Response.json({ error: "Unknown action" }, { status: 400 });
   }
 
   async webSocketMessage(socket, message) {
@@ -48,7 +100,8 @@ export class GlobalRoom {
       }
       return;
     } else if (payload.kind === "player" && typeof payload.id === "string") {
-      socket.serializeAttachment({ id: payload.id });
+      const old = socket.deserializeAttachment() || {};
+      socket.serializeAttachment({ ...old, id: payload.id, nick: String(payload.nick || "Gracz").trim().slice(0, 20) || "Gracz", joinedAt: old.joinedAt || Date.now() });
       data = JSON.stringify(payload);
     } else if (payload.kind === "chat" && typeof payload.nick === "string" && typeof payload.text === "string") {
       const nick = payload.nick.trim().slice(0, 20);
