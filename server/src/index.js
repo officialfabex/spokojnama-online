@@ -155,11 +155,19 @@ export class GlobalRoom {
         Number.isFinite(x) && Number.isFinite(z) &&
         now - (attachment.lastPositionAt || 0) < 1000 &&
         Math.hypot(x - attachment.x, z - attachment.z) <= maxDistance;
-      if (payload.action === "drop" && typeof payload.item === "string" && ["glock", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "boombox"].includes(payload.item) && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
+      if (payload.action === "drop" && typeof payload.item === "string" && typeof payload.dropId === "string" && payload.dropId.length <= 64 && ["glock", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "boombox"].includes(payload.item) && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
         const speed = Math.hypot(payload.vx, payload.vz);
-        if (now - (attachment.lastDropAt || 0) < 65 || !nearPlayer(payload.x, payload.z, 3.8) || speed > 5.5) return;
+        const dropKey = "worldDrop:" + payload.dropId;
+        if (now - (attachment.lastDropAt || 0) < 65 || !nearPlayer(payload.x, payload.z, 3.8) || speed > 5.5 || await this.ctx.storage.get(dropKey)) return;
+        await this.ctx.storage.put(dropKey, { item: payload.item, x: payload.x, z: payload.z, createdAt: now });
         socket.serializeAttachment({ ...attachment, lastDropAt: now, ...(payload.item === "boombox" ? { musicOn: false } : {}) });
-        data = JSON.stringify({ kind: "action", action: "drop", id: attachment.id, item: payload.item, x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz });
+        data = JSON.stringify({ kind: "action", action: "drop", id: attachment.id, dropId: payload.dropId, item: payload.item, x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz });
+      } else if (payload.action === "pickup" && typeof payload.dropId === "string" && payload.dropId.length <= 64) {
+        const dropKey = "worldDrop:" + payload.dropId;
+        const drop = await this.ctx.storage.get(dropKey);
+        if (!drop || now - drop.createdAt > 1200000 || !nearPlayer(drop.x, drop.z, 3.1)) return;
+        await this.ctx.storage.delete(dropKey);
+        data = JSON.stringify({ kind: "action", action: "pickup", id: attachment.id, dropId: payload.dropId });
       } else if (payload.action === "shot" && [payload.x, payload.z, payload.dx, payload.dz].every(Number.isFinite)) {
         const directionLength = Math.hypot(payload.dx, payload.dz);
         if (now - (attachment.lastShotAt || 0) < 300 || !nearPlayer(payload.x, payload.z, 3) || directionLength < .02 || directionLength > 1.01) return;
