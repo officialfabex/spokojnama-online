@@ -16,6 +16,6 @@ Panel jest dostępny pod adresem `/#admin`. API jest chronione sekretem `ADMIN_T
 2. Ustaw długi, losowy token poleceniem `npx wrangler secret put ADMIN_TOKEN`.
 3. Ustaw osobny, stabilny klucz do skrótów IP poleceniem `npx wrangler secret put IP_HASH_SECRET` (nie zmieniaj go, jeśli chcesz zachować istniejące bany).
 4. Wdróż Worker poleceniem `npx wrangler deploy`.
-4. Otwórz `https://spokojnama-online.pages.dev/#admin` i zaloguj się tym tokenem.
+5. Otwórz `https://spokojnama-online.pages.dev/#admin` i zaloguj się tym tokenem.
 
 Panel pokazuje nicki i identyfikatory graczy, umożliwia wyrzucenie gracza, ban IP, unban oraz zatrzymanie i ponowne uruchomienie serwera. Adresy IP są przechowywane jako HMAC-SHA-256 z osobnym sekretem IP_HASH_SECRET; panel nigdy nie wyświetla surowych adresów. Ban IP obejmuje połączenia z tego samego publicznego adresu IP.
