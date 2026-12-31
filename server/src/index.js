@@ -104,15 +104,29 @@ export class GlobalRoom {
         try { client.send(reply); } catch {}
       }
       return;
-    } else if (payload.kind === "player" && typeof payload.id === "string") {
+    } else if (payload.kind === "player" && typeof payload.id === "string" && payload.id.length > 0 && payload.id.length <= 64) {
       const old = socket.deserializeAttachment() || {};
-      socket.serializeAttachment({ ...old, id: payload.id, nick: String(payload.nick || "Gracz").trim().slice(0, 20) || "Gracz", joinedAt: old.joinedAt || Date.now() });
-      data = JSON.stringify(payload);
-    } else if (payload.kind === "chat" && typeof payload.nick === "string" && typeof payload.text === "string") {
-      const nick = payload.nick.trim().slice(0, 20);
+      if (old.id && old.id !== payload.id) return;
+      if (![payload.x, payload.z, payload.hp].every(Number.isFinite)) return;
+      const nick = String(payload.nick || old.nick || "Gracz").replace(/[<>]/g, "").trim().slice(0, 20) || "Gracz";
+      const file = ["jeremiasz", "burger", "chase", "wiesniak"].includes(payload.file) ? payload.file : "jeremiasz";
+      const heldItems = ["glock", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle"];
+      const held = typeof payload.held === "string" && heldItems.includes(payload.held) ? payload.held : "";
+      const x = Math.max(-500, Math.min(500, payload.x));
+      const z = Math.max(-500, Math.min(500, payload.z));
+      const hp = Math.max(0, Math.min(100, payload.hp));
+      const ry = Number.isFinite(payload.ry) ? Math.atan2(Math.sin(payload.ry), Math.cos(payload.ry)) : 0;
+      socket.serializeAttachment({ ...old, id: payload.id, nick, joinedAt: old.joinedAt || Date.now() });
+      data = JSON.stringify({ kind: "player", id: payload.id, nick, file, x, z, hp, held, ry });
+    } else if (payload.kind === "chat" && typeof payload.text === "string") {
+      const attachment = socket.deserializeAttachment() || {};
+      if (!attachment.id) return;
+      const now = Date.now();
+      if (now - (attachment.lastChatAt || 0) < 450) return;
       const text = payload.text.trim().slice(0, 240);
-      if (!nick || !text) return;
-      data = JSON.stringify({ kind: "chat", nick, text });
+      if (!text) return;
+      socket.serializeAttachment({ ...attachment, lastChatAt: now });
+      data = JSON.stringify({ kind: "chat", nick: attachment.nick || "Gracz", text });
     } else if (payload.kind === "action" && socket.deserializeAttachment()?.id === payload.id) {
       if (payload.action === "shot" && [payload.x, payload.z, payload.dx, payload.dz].every(Number.isFinite)) {
         data = JSON.stringify({ kind: "action", action: "shot", id: payload.id, x: payload.x, z: payload.z, dx: payload.dx, dz: payload.dz });
@@ -123,13 +137,12 @@ export class GlobalRoom {
       } else if (payload.action === "footballKick" && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
         data = JSON.stringify({ kind: "action", action: "footballKick", id: payload.id, x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz });
       } else return;
-    } else if (payload.kind === "hit" && socket.deserializeAttachment()?.id === payload.id && typeof payload.target === "string") {
-      data = JSON.stringify({ kind: "hit", target: payload.target, damage: Math.min(25, Math.max(0, Number(payload.damage) || 0)) });
-      for (const client of this.ctx.getWebSockets()) {
-        if (client.deserializeAttachment()?.id === payload.target) {
-          try { client.send(data); } catch {}
-        }
-      }
+    } else if (payload.kind === "hit" && socket.deserializeAttachment()?.id === payload.id && payload.target === payload.id && typeof payload.shooterId === "string" && payload.shooterId !== payload.id) {
+      const shooterOnline = this.ctx.getWebSockets().some(client => client !== socket && client.deserializeAttachment()?.id === payload.shooterId);
+      const damage = Math.min(20, Math.max(0, Number(payload.damage) || 0));
+      if (!shooterOnline || damage <= 0) return;
+      data = JSON.stringify({ kind: "hit", id: payload.id, shooterId: payload.shooterId, target: payload.target, damage });
+      try { socket.send(data); } catch {}
       return;
     } else if (payload.kind === "hp" && socket.deserializeAttachment()?.id === payload.id && Number.isFinite(payload.hp)) {
       data = JSON.stringify({ kind: "hp", id: payload.id, hp: Math.max(0, Math.min(100, payload.hp)) });
