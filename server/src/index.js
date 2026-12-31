@@ -79,7 +79,20 @@ export class GlobalRoom {
       return;
     }
     let data;
-    if (payload.kind === "lootSync" && socket.deserializeAttachment()?.id === payload.id) {
+    if (payload.kind === "dropSync" && socket.deserializeAttachment()?.id === payload.id) {
+      const now = Date.now();
+      const stored = await this.ctx.storage.list({ prefix: "worldDrop:" });
+      const items = [];
+      for (const [key, drop] of stored) {
+        if (!drop || !Number.isFinite(drop.createdAt) || now - drop.createdAt > 1200000) {
+          await this.ctx.storage.delete(key);
+          continue;
+        }
+        items.push({ dropId: key.slice("worldDrop:".length), item: drop.item, x: drop.x, z: drop.z });
+      }
+      try { socket.send(JSON.stringify({ kind: "dropState", items })); } catch {}
+      return;
+    } else if (payload.kind === "lootSync" && socket.deserializeAttachment()?.id === payload.id) {
       const bucket = Math.floor(Date.now() / 1200000);
       let state = await this.ctx.storage.get("lootState");
       if (!state || state.bucket !== bucket) {
@@ -167,7 +180,7 @@ export class GlobalRoom {
         const drop = await this.ctx.storage.get(dropKey);
         if (!drop || now - drop.createdAt > 1200000 || !nearPlayer(drop.x, drop.z, 3.1)) return;
         await this.ctx.storage.delete(dropKey);
-        data = JSON.stringify({ kind: "action", action: "pickup", id: attachment.id, dropId: payload.dropId });
+        data = JSON.stringify({ kind: "action", action: "pickup", id: attachment.id, by: attachment.id, dropId: payload.dropId, item: drop.item });
       } else if (payload.action === "shot" && [payload.x, payload.z, payload.dx, payload.dz].every(Number.isFinite)) {
         const directionLength = Math.hypot(payload.dx, payload.dz);
         if (now - (attachment.lastShotAt || 0) < 300 || !nearPlayer(payload.x, payload.z, 3) || directionLength < .02 || directionLength > 1.01) return;
