@@ -122,23 +122,26 @@ export class GlobalRoom {
       try { socket.send(JSON.stringify({ kind: "dropState", items })); } catch {}
       return;
     } else if (payload.kind === "lootSync" && socket.deserializeAttachment()?.id === payload.id) {
-      const bucket = Math.floor(Date.now() / 1800000);
+      const now = Date.now();
+      const bucket = Math.floor(now / 300000);
       let state = await this.ctx.storage.get("lootState");
-      if (!state || state.bucket !== bucket) {
-        state = { bucket, taken: [] };
-        await this.ctx.storage.put("lootState", state);
-      }
+      if (!state || !Array.isArray(state.taken)) state = { taken: [] };
+      state.taken = state.taken.filter(entry => entry && typeof entry === "object" && typeof entry.id === "string" && Number.isFinite(entry.at) && now - entry.at < 300000);
+      await this.ctx.storage.put("lootState", state);
       try { socket.send(JSON.stringify({ kind: "lootState", bucket, taken: state.taken })); } catch {}
       return;
     } else if (payload.kind === "lootTake" && socket.deserializeAttachment()?.id === payload.id) {
-      const bucket = Math.floor(Date.now() / 1800000);
+      const now = Date.now();
+      const bucket = Math.floor(now / 300000);
       let state = await this.ctx.storage.get("lootState");
-      if (!state || state.bucket !== bucket) state = { bucket, taken: [] };
+      if (!state || !Array.isArray(state.taken)) state = { taken: [] };
+      state.taken = state.taken.filter(entry => entry && typeof entry === "object" && typeof entry.id === "string" && Number.isFinite(entry.at) && now - entry.at < 300000);
       const containerId = typeof payload.containerId === "string" && payload.containerId.length <= 64 ? payload.containerId : "";
       const validItem = ["coins", "spray", "burger", "kebab", "fries", "icecream", "pizza", "skippy", "apple", "glock", "bomb", "bottle", "boombox"].includes(payload.item);
-      const accepted = Boolean(containerId && validItem && payload.bucket === bucket && !state.taken.includes(containerId));
+      const alreadyTaken = state.taken.some(entry => entry.id === containerId);
+      const accepted = Boolean(containerId && validItem && payload.bucket === bucket && !alreadyTaken);
       if (accepted) {
-        state.taken.push(containerId);
+        state.taken.push({ id: containerId, at: now });
         await this.ctx.storage.put("lootState", state);
       }
       const reply = JSON.stringify({ kind: "lootTaken", bucket, containerId, by: payload.id, accepted });
