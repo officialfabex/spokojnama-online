@@ -12,7 +12,8 @@ export class GlobalRoom {
     const url = new URL(request.url);
     if (url.pathname === "/api/admin" && request.headers.get("Upgrade") !== "websocket") return this.adminRequest(request);
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Spokojnama global server online", { status: 200 });
-    if (await this.ctx.storage.get("serverPaused")) return new Response("Server temporarily shut down", { status: 503 });
+    // Shutdown now means "restart the round". Clear any legacy pause flag so it cannot lock the game permanently.
+    if (await this.ctx.storage.get("serverPaused")) await this.ctx.storage.delete("serverPaused");
     const ip = request.headers.get("X-Game-Client-IP") || request.headers.get("CF-Connecting-IP") || "";
     const hash = await this.ipHash(ip);
     if (hash) {
@@ -23,6 +24,22 @@ export class GlobalRoom {
     server.serializeAttachment({ ipHash: hash });
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async resetRound(startedAt = Date.now()) {
+    for (const prefix of ["worldDrop:", "graffiti:"]) {
+      const entries = await this.ctx.storage.list({ prefix });
+      for (const key of entries.keys()) await this.ctx.storage.delete(key);
+    }
+    await this.ctx.storage.delete("graffitiMeta");
+    await this.ctx.storage.delete("lootState");
+    await this.ctx.storage.delete("serverPaused");
+    await this.ctx.storage.put("roundStartedAt", startedAt);
+    const message = JSON.stringify({ kind: "roundReset", startedAt });
+    for (const client of this.ctx.getWebSockets()) {
+      try { client.send(message); } catch {}
+    }
+    return startedAt;
   }
 
   async adminRequest(request) {
@@ -63,10 +80,13 @@ export class GlobalRoom {
       await this.ctx.storage.put("ipBans", next);
       return Response.json({ ok: true });
     }
-    if (body.action === "shutdown" || body.action === "resume") {
-      await this.ctx.storage.put("serverPaused", body.action === "shutdown");
-      if (body.action === "shutdown") for (const ws of this.ctx.getWebSockets()) { try { ws.close(4002, "Server shutdown by admin"); } catch {} }
-      return Response.json({ ok: true, paused: body.action === "shutdown" });
+    if (body.action === "shutdown") {
+      const startedAt = await this.resetRound(Date.now());
+      return Response.json({ ok: true, paused: false, restarted: true, roundStartedAt: startedAt });
+    }
+    if (body.action === "resume") {
+      await this.ctx.storage.delete("serverPaused");
+      return Response.json({ ok: true, paused: false });
     }
     return Response.json({ error: "Unknown action" }, { status: 400 });
   }
@@ -79,7 +99,16 @@ export class GlobalRoom {
       return;
     }
     let data;
-    if (payload.kind === "dropSync" && socket.deserializeAttachment()?.id === payload.id) {
+    if (payload.kind === "roundSync" && socket.deserializeAttachment()?.id === payload.id) {
+      const now = Date.now();
+      let startedAt = await this.ctx.storage.get("roundStartedAt");
+      if (!Number.isFinite(startedAt) || now - startedAt >= 1200000 || now < startedAt) {
+        startedAt = await this.resetRound(now);
+      } else {
+        try { socket.send(JSON.stringify({ kind: "roundState", startedAt })); } catch {}
+      }
+      return;
+    } else if (payload.kind === "dropSync" && socket.deserializeAttachment()?.id === payload.id) {
       const now = Date.now();
       const stored = await this.ctx.storage.list({ prefix: "worldDrop:" });
       const items = [];
