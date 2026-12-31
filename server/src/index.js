@@ -147,7 +147,7 @@ export class GlobalRoom {
         socket.serializeAttachment({ ...attachment, lastBombAt: now });
         data = JSON.stringify({ kind: "action", action: "bomb", id: attachment.id, x: payload.x, z: payload.z });
       } else if (payload.action === "spray" && [payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz].every(Number.isFinite) && Number.isInteger(payload.color) && payload.color >= 1 && payload.color <= 9) {
-        if (now - (attachment.lastSprayAt || 0) < 18 || !nearPlayer(payload.x, payload.z, 10.5)) return;
+        if (now - (attachment.lastSprayAt || 0) < 18 || !nearPlayer(payload.x, payload.z, 19.5)) return;
         socket.serializeAttachment({ ...attachment, lastSprayAt: now });
         data = JSON.stringify({ kind: "action", action: "spray", id: attachment.id, x: payload.x, y: payload.y, z: payload.z, nx: payload.nx, ny: payload.ny, nz: payload.nz, color: payload.color });
       } else if (payload.action === "footballKick" && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
