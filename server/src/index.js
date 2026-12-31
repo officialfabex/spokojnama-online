@@ -23,7 +23,7 @@ export class GlobalRoom {
     }
     let data;
     if (payload.kind === "lootSync" && socket.deserializeAttachment()?.id === payload.id) {
-      const bucket = Math.floor(Date.now() / 600000);
+      const bucket = Math.floor(Date.now() / 1200000);
       let state = await this.ctx.storage.get("lootState");
       if (!state || state.bucket !== bucket) {
         state = { bucket, taken: [] };
@@ -32,7 +32,7 @@ export class GlobalRoom {
       try { socket.send(JSON.stringify({ kind: "lootState", bucket, taken: state.taken })); } catch {}
       return;
     } else if (payload.kind === "lootTake" && socket.deserializeAttachment()?.id === payload.id) {
-      const bucket = Math.floor(Date.now() / 600000);
+      const bucket = Math.floor(Date.now() / 1200000);
       let state = await this.ctx.storage.get("lootState");
       if (!state || state.bucket !== bucket) state = { bucket, taken: [] };
       const containerId = typeof payload.containerId === "string" && payload.containerId.length <= 64 ? payload.containerId : "";
