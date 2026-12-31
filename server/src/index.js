@@ -26,7 +26,7 @@ export class GlobalRoom {
   }
 
   async adminRequest(request) {
-    const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+    const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     if (!this.env?.ADMIN_TOKEN || token !== this.env.ADMIN_TOKEN) return Response.json({ error: "Unauthorized" }, { status: this.env?.ADMIN_TOKEN ? 401 : 503 });
     if (request.method === "GET") {
       const players = this.ctx.getWebSockets().map(ws => {
