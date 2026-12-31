@@ -13,7 +13,7 @@ export class GlobalRoom {
     if (url.pathname === "/api/admin" && request.headers.get("Upgrade") !== "websocket") return this.adminRequest(request);
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Spokojnama global server online", { status: 200 });
     if (await this.ctx.storage.get("serverPaused")) return new Response("Server temporarily shut down", { status: 503 });
-    const ip = request.headers.get("CF-Connecting-IP") || "";
+    const ip = request.headers.get("X-Game-Client-IP") || request.headers.get("CF-Connecting-IP") || "";
     const hash = await this.ipHash(ip);
     if (hash) {
       const bans = await this.ctx.storage.get("ipBans") || [];
@@ -43,13 +43,18 @@ export class GlobalRoom {
       if (!target) return Response.json({ error: "Player not found" }, { status: 404 });
       const a = target.deserializeAttachment() || {};
       if (body.action === "ban") {
-        if (!a.ipHash) return Response.json({ error: "IP unavailable for this connection" }, { status: 409 });
+        if (!a.ipHash) return Response.json({ error: "Nie udało się ustalić IP tego połączenia. Gracz nie został zbanowany." }, { status: 409 });
         const bans = await this.ctx.storage.get("ipBans") || [];
         if (!bans.some(b => b.hash === a.ipHash)) bans.push({ id: crypto.randomUUID(), hash: a.ipHash, nick: String(a.nick || "Gracz").slice(0, 20), createdAt: Date.now() });
         await this.ctx.storage.put("ipBans", bans);
+        const sameIpSockets = this.ctx.getWebSockets().filter(ws => ws.deserializeAttachment()?.ipHash === a.ipHash);
+        for (const ws of sameIpSockets) {
+          try { ws.close(4001, "IP banned"); } catch {}
+        }
+        return Response.json({ ok: true, disconnected: sameIpSockets.length });
       }
-      try { target.close(4001, body.action === "ban" ? "IP banned" : "Kicked by admin"); } catch {}
-      return Response.json({ ok: true });
+      try { target.close(4001, "Kicked by admin"); } catch {}
+      return Response.json({ ok: true, disconnected: 1 });
     }
     if (body.action === "unban") {
       const bans = await this.ctx.storage.get("ipBans") || [];
