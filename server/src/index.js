@@ -195,7 +195,7 @@ export class GlobalRoom {
       const old = socket.deserializeAttachment() || {};
       if (old.id && old.id !== payload.id) return;
       if (!old.id && this.ctx.getWebSockets().some(client => client !== socket && client.deserializeAttachment()?.id === payload.id)) return;
-      if (![payload.x, payload.z, payload.hp].every(Number.isFinite)) return;
+      if (![payload.x, payload.z, payload.hp].every(Number.isFinite) || (payload.y !== undefined && !Number.isFinite(payload.y))) return;
       const nick = String(payload.nick || old.nick || "Gracz").replace(/[<>]/g, "").trim().slice(0, 20) || "Gracz";
       const file = ["jeremiasz", "burger", "chase", "wiesniak"].includes(payload.file) ? payload.file : "jeremiasz";
       const heldItems = ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "boombox"];
@@ -203,9 +203,12 @@ export class GlobalRoom {
       const x = Math.max(-500, Math.min(500, payload.x));
       const z = Math.max(-500, Math.min(500, payload.z));
       const hp = Math.max(0, Math.min(100, payload.hp));
+      const y = Number.isFinite(payload.y) ? Math.max(-10, Math.min(80, payload.y)) : (Number.isFinite(old.y) ? old.y : 0);
+      const jumping = payload.jumping === true;
+      const pogoJump = payload.pogoJump === true && held === "pogo" && jumping;
       const ry = Number.isFinite(payload.ry) ? Math.atan2(Math.sin(payload.ry), Math.cos(payload.ry)) : 0;
-      socket.serializeAttachment({ ...old, id: payload.id, nick, x, z, hp, held, musicOn: payload.musicOn === true, lastPositionAt: Date.now(), joinedAt: old.joinedAt || Date.now() });
-      data = JSON.stringify({ kind: "player", id: payload.id, nick, file, x, z, hp, held, ry, musicOn: payload.musicOn === true });
+      socket.serializeAttachment({ ...old, id: payload.id, nick, x, y, z, jumping, pogoJump, hp, held, musicOn: payload.musicOn === true, lastPositionAt: Date.now(), joinedAt: old.joinedAt || Date.now() });
+      data = JSON.stringify({ kind: "player", id: payload.id, nick, file, x, y, z, jumping, pogoJump, hp, held, ry, musicOn: payload.musicOn === true });
     } else if (payload.kind === "chat" && typeof payload.text === "string") {
       const attachment = socket.deserializeAttachment() || {};
       if (!attachment.id) return;
