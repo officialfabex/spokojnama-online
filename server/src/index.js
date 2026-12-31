@@ -93,7 +93,7 @@ export class GlobalRoom {
       let state = await this.ctx.storage.get("lootState");
       if (!state || state.bucket !== bucket) state = { bucket, taken: [] };
       const containerId = typeof payload.containerId === "string" && payload.containerId.length <= 64 ? payload.containerId : "";
-      const validItem = ["coins", "spray", "burger", "kebab", "fries", "icecream", "pizza", "skippy", "apple", "glock", "bomb", "bottle"].includes(payload.item);
+      const validItem = ["coins", "spray", "burger", "kebab", "fries", "icecream", "pizza", "skippy", "apple", "glock", "bomb", "bottle", "boombox"].includes(payload.item);
       const accepted = Boolean(containerId && validItem && payload.bucket === bucket && !state.taken.includes(containerId));
       if (accepted) {
         state.taken.push(containerId);
@@ -129,14 +129,14 @@ export class GlobalRoom {
       if (![payload.x, payload.z, payload.hp].every(Number.isFinite)) return;
       const nick = String(payload.nick || old.nick || "Gracz").replace(/[<>]/g, "").trim().slice(0, 20) || "Gracz";
       const file = ["jeremiasz", "burger", "chase", "wiesniak"].includes(payload.file) ? payload.file : "jeremiasz";
-      const heldItems = ["glock", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle"];
+      const heldItems = ["glock", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "boombox"];
       const held = typeof payload.held === "string" && heldItems.includes(payload.held) ? payload.held : "";
       const x = Math.max(-500, Math.min(500, payload.x));
       const z = Math.max(-500, Math.min(500, payload.z));
       const hp = Math.max(0, Math.min(100, payload.hp));
       const ry = Number.isFinite(payload.ry) ? Math.atan2(Math.sin(payload.ry), Math.cos(payload.ry)) : 0;
-      socket.serializeAttachment({ ...old, id: payload.id, nick, x, z, lastPositionAt: Date.now(), joinedAt: old.joinedAt || Date.now() });
-      data = JSON.stringify({ kind: "player", id: payload.id, nick, file, x, z, hp, held, ry });
+      socket.serializeAttachment({ ...old, id: payload.id, nick, x, z, musicOn: payload.musicOn === true, lastPositionAt: Date.now(), joinedAt: old.joinedAt || Date.now() });
+      data = JSON.stringify({ kind: "player", id: payload.id, nick, file, x, z, hp, held, ry, musicOn: payload.musicOn === true });
     } else if (payload.kind === "chat" && typeof payload.text === "string") {
       const attachment = socket.deserializeAttachment() || {};
       if (!attachment.id) return;
@@ -155,7 +155,12 @@ export class GlobalRoom {
         Number.isFinite(x) && Number.isFinite(z) &&
         now - (attachment.lastPositionAt || 0) < 1000 &&
         Math.hypot(x - attachment.x, z - attachment.z) <= maxDistance;
-      if (payload.action === "shot" && [payload.x, payload.z, payload.dx, payload.dz].every(Number.isFinite)) {
+      if (payload.action === "drop" && typeof payload.item === "string" && ["glock", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "boombox"].includes(payload.item) && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
+        const speed = Math.hypot(payload.vx, payload.vz);
+        if (now - (attachment.lastDropAt || 0) < 65 || !nearPlayer(payload.x, payload.z, 3.8) || speed > 5.5) return;
+        socket.serializeAttachment({ ...attachment, lastDropAt: now, ...(payload.item === "boombox" ? { musicOn: false } : {}) });
+        data = JSON.stringify({ kind: "action", action: "drop", id: attachment.id, item: payload.item, x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz });
+      } else if (payload.action === "shot" && [payload.x, payload.z, payload.dx, payload.dz].every(Number.isFinite)) {
         const directionLength = Math.hypot(payload.dx, payload.dz);
         if (now - (attachment.lastShotAt || 0) < 300 || !nearPlayer(payload.x, payload.z, 3) || directionLength < .02 || directionLength > 1.01) return;
         socket.serializeAttachment({ ...attachment, lastShotAt: now });
