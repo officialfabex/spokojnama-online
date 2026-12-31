@@ -36,7 +36,7 @@ export class GlobalRoom {
       let state = await this.ctx.storage.get("lootState");
       if (!state || state.bucket !== bucket) state = { bucket, taken: [] };
       const containerId = typeof payload.containerId === "string" && payload.containerId.length <= 64 ? payload.containerId : "";
-      const validItem = ["coins", "spray", "burger", "kebab", "fries", "apple", "glock", "bomb"].includes(payload.item);
+      const validItem = ["coins", "spray", "burger", "kebab", "fries", "icecream", "pizza", "skippy", "apple", "glock", "bomb"].includes(payload.item);
       const accepted = Boolean(containerId && validItem && payload.bucket === bucket && !state.taken.includes(containerId));
       if (accepted) {
         state.taken.push(containerId);
@@ -60,8 +60,8 @@ export class GlobalRoom {
         data = JSON.stringify({ kind: "action", action: "shot", id: payload.id, x: payload.x, z: payload.z, dx: payload.dx, dz: payload.dz });
       } else if (payload.action === "bomb" && [payload.x, payload.z].every(Number.isFinite)) {
         data = JSON.stringify({ kind: "action", action: "bomb", id: payload.id, x: payload.x, z: payload.z });
-      } else if (payload.action === "spray" && [payload.x, payload.z].every(Number.isFinite) && Number.isInteger(payload.color) && payload.color >= 1 && payload.color <= 9) {
-        data = JSON.stringify({ kind: "action", action: "spray", id: payload.id, x: payload.x, z: payload.z, color: payload.color });
+      } else if (payload.action === "spray" && [payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz].every(Number.isFinite) && Number.isInteger(payload.color) && payload.color >= 1 && payload.color <= 9) {
+        data = JSON.stringify({ kind: "action", action: "spray", id: payload.id, x: payload.x, y: payload.y, z: payload.z, nx: payload.nx, ny: payload.ny, nz: payload.nz, color: payload.color });
       } else if (payload.action === "footballKick" && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
         data = JSON.stringify({ kind: "action", action: "footballKick", id: payload.id, x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz });
       } else return;
