@@ -106,12 +106,21 @@ export class GlobalRoom {
       return;
     } else if (payload.kind === "graffitiSync" && socket.deserializeAttachment()?.id === payload.id) {
       const bucket = Math.floor(Date.now() / 1200000);
-      let state = await this.ctx.storage.get("graffitiState");
-      if (!state || state.bucket !== bucket) {
-        state = { bucket, marks: [] };
-        await this.ctx.storage.put("graffitiState", state);
+      let state = await this.ctx.storage.get("graffitiMeta");
+      if (state && state.bucket !== bucket) {
+        for (let i = 0; i < Math.ceil((state.count || 0) / 100); i++) await this.ctx.storage.delete("graffiti:" + state.bucket + ":" + i);
+        state = null;
       }
-      try { socket.send(JSON.stringify({ kind: "graffitiState", bucket, marks: state.marks || [] })); } catch {}
+      if (!state) {
+        state = { bucket, count: 0 };
+        await this.ctx.storage.put("graffitiMeta", state);
+      }
+      const marks = [];
+      for (let i = 0; i < Math.ceil((state.count || 0) / 100); i++) {
+        const chunk = await this.ctx.storage.get("graffiti:" + bucket + ":" + i);
+        if (Array.isArray(chunk)) marks.push(...chunk);
+      }
+      try { socket.send(JSON.stringify({ kind: "graffitiState", bucket, marks })); } catch {}
       return;
     } else if (payload.kind === "player" && typeof payload.id === "string" && payload.id.length > 0 && payload.id.length <= 64) {
       const old = socket.deserializeAttachment() || {};
@@ -159,11 +168,20 @@ export class GlobalRoom {
         if (now - (attachment.lastSprayAt || 0) < 18 || !nearPlayer(payload.x, payload.z, 19.5)) return;
         socket.serializeAttachment({ ...attachment, lastSprayAt: now });
         const bucket = Math.floor(now / 1200000);
-        let graffitiState = await this.ctx.storage.get("graffitiState");
-        if (!graffitiState || graffitiState.bucket !== bucket) graffitiState = { bucket, marks: [] };
-        if ((graffitiState.marks || []).length < 3000) {
-          graffitiState.marks.push([payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz, payload.color]);
-          await this.ctx.storage.put("graffitiState", graffitiState);
+        let graffitiMeta = await this.ctx.storage.get("graffitiMeta");
+        if (graffitiMeta && graffitiMeta.bucket !== bucket) {
+          for (let i = 0; i < Math.ceil((graffitiMeta.count || 0) / 100); i++) await this.ctx.storage.delete("graffiti:" + graffitiMeta.bucket + ":" + i);
+          graffitiMeta = null;
+        }
+        if (!graffitiMeta) graffitiMeta = { bucket, count: 0 };
+        if (graffitiMeta.count < 3000) {
+          const chunkIndex = Math.floor(graffitiMeta.count / 100);
+          const chunkKey = "graffiti:" + bucket + ":" + chunkIndex;
+          const chunk = await this.ctx.storage.get(chunkKey) || [];
+          chunk.push([payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz, payload.color]);
+          await this.ctx.storage.put(chunkKey, chunk);
+          graffitiMeta.count++;
+          await this.ctx.storage.put("graffitiMeta", graffitiMeta);
         }
         data = JSON.stringify({ kind: "action", action: "spray", id: attachment.id, x: payload.x, y: payload.y, z: payload.z, nx: payload.nx, ny: payload.ny, nz: payload.nz, color: payload.color });
       } else if (payload.action === "footballKick" && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
