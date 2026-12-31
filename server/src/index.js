@@ -2,8 +2,8 @@ export class GlobalRoom {
   constructor(ctx, env) { this.ctx = ctx; this.env = env; }
 
   async ipHash(ip) {
-    if (!ip || !this.env?.ADMIN_TOKEN) return "";
-    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(this.env.ADMIN_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    if (!ip || !this.env?.IP_HASH_SECRET) return "";
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(this.env.IP_HASH_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(ip));
     return Array.from(new Uint8Array(sig)).map(x => x.toString(16).padStart(2, "0")).join("");
   }
