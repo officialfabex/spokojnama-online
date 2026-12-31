@@ -1,6 +1,6 @@
 # Spokojnama Online
 
-Prosty prototyp 3D na płaskiej baseplate. Ruch WASD, HP, monety i jeden wspólny serwer WebSocket oparty o Cloudflare Durable Objects.
+Przeglądarkowa gra 3D z ruchem WASD, wspólnym światem, czatem, ekwipunkiem, przedmiotami, monetami i serwerem WebSocket opartym o Cloudflare Durable Objects.
 
 ## Cloudflare
 
