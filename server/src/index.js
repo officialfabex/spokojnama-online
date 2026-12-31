@@ -93,7 +93,7 @@ export class GlobalRoom {
       let state = await this.ctx.storage.get("lootState");
       if (!state || state.bucket !== bucket) state = { bucket, taken: [] };
       const containerId = typeof payload.containerId === "string" && payload.containerId.length <= 64 ? payload.containerId : "";
-      const validItem = ["coins", "spray", "burger", "kebab", "fries", "icecream", "pizza", "skippy", "apple", "glock", "bomb"].includes(payload.item);
+      const validItem = ["coins", "spray", "burger", "kebab", "fries", "icecream", "pizza", "skippy", "apple", "glock", "bomb", "bottle"].includes(payload.item);
       const accepted = Boolean(containerId && validItem && payload.bucket === bucket && !state.taken.includes(containerId));
       if (accepted) {
         state.taken.push(containerId);
