@@ -102,7 +102,7 @@ export class GlobalRoom {
     if (payload.kind === "roundSync" && socket.deserializeAttachment()?.id === payload.id) {
       const now = Date.now();
       let startedAt = await this.ctx.storage.get("roundStartedAt");
-      if (!Number.isFinite(startedAt) || now - startedAt >= 1200000 || now < startedAt) {
+      if (!Number.isFinite(startedAt) || now - startedAt >= 1800000 || now < startedAt) {
         startedAt = await this.resetRound(now);
       } else {
         try { socket.send(JSON.stringify({ kind: "roundState", startedAt })); } catch {}
@@ -113,7 +113,7 @@ export class GlobalRoom {
       const stored = await this.ctx.storage.list({ prefix: "worldDrop:" });
       const items = [];
       for (const [key, drop] of stored) {
-        if (!drop || !Number.isFinite(drop.createdAt) || now - drop.createdAt > 1200000) {
+        if (!drop || !Number.isFinite(drop.createdAt) || now - drop.createdAt > 1800000) {
           await this.ctx.storage.delete(key);
           continue;
         }
@@ -122,7 +122,7 @@ export class GlobalRoom {
       try { socket.send(JSON.stringify({ kind: "dropState", items })); } catch {}
       return;
     } else if (payload.kind === "lootSync" && socket.deserializeAttachment()?.id === payload.id) {
-      const bucket = Math.floor(Date.now() / 1200000);
+      const bucket = Math.floor(Date.now() / 1800000);
       let state = await this.ctx.storage.get("lootState");
       if (!state || state.bucket !== bucket) {
         state = { bucket, taken: [] };
@@ -131,7 +131,7 @@ export class GlobalRoom {
       try { socket.send(JSON.stringify({ kind: "lootState", bucket, taken: state.taken })); } catch {}
       return;
     } else if (payload.kind === "lootTake" && socket.deserializeAttachment()?.id === payload.id) {
-      const bucket = Math.floor(Date.now() / 1200000);
+      const bucket = Math.floor(Date.now() / 1800000);
       let state = await this.ctx.storage.get("lootState");
       if (!state || state.bucket !== bucket) state = { bucket, taken: [] };
       const containerId = typeof payload.containerId === "string" && payload.containerId.length <= 64 ? payload.containerId : "";
@@ -147,7 +147,7 @@ export class GlobalRoom {
       }
       return;
     } else if (payload.kind === "graffitiSync" && socket.deserializeAttachment()?.id === payload.id) {
-      const bucket = Math.floor(Date.now() / 1200000);
+      const bucket = Math.floor(Date.now() / 1800000);
       let state = await this.ctx.storage.get("graffitiMeta");
       if (state && state.bucket !== bucket) {
         for (let i = 0; i < Math.ceil((state.count || 0) / 100); i++) await this.ctx.storage.delete("graffiti:" + state.bucket + ":" + i);
@@ -207,7 +207,7 @@ export class GlobalRoom {
       } else if (payload.action === "pickup" && typeof payload.dropId === "string" && payload.dropId.length <= 64) {
         const dropKey = "worldDrop:" + payload.dropId;
         const drop = await this.ctx.storage.get(dropKey);
-        if (!drop || now - drop.createdAt > 1200000 || !nearPlayer(drop.x, drop.z, 3.1)) return;
+        if (!drop || now - drop.createdAt > 1800000 || !nearPlayer(drop.x, drop.z, 3.1)) return;
         await this.ctx.storage.delete(dropKey);
         data = JSON.stringify({ kind: "action", action: "pickup", id: attachment.id, by: attachment.id, dropId: payload.dropId, item: drop.item });
       } else if (payload.action === "shot" && [payload.x, payload.z, payload.dx, payload.dz].every(Number.isFinite)) {
@@ -222,7 +222,7 @@ export class GlobalRoom {
       } else if (payload.action === "spray" && [payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz].every(Number.isFinite) && Number.isInteger(payload.color) && payload.color >= 1 && payload.color <= 9) {
         if (now - (attachment.lastSprayAt || 0) < 18 || !nearPlayer(payload.x, payload.z, 19.5)) return;
         socket.serializeAttachment({ ...attachment, lastSprayAt: now });
-        const bucket = Math.floor(now / 1200000);
+        const bucket = Math.floor(now / 1800000);
         let graffitiMeta = await this.ctx.storage.get("graffitiMeta");
         if (graffitiMeta && graffitiMeta.bucket !== bucket) {
           for (let i = 0; i < Math.ceil((graffitiMeta.count || 0) / 100); i++) await this.ctx.storage.delete("graffiti:" + graffitiMeta.bucket + ":" + i);
