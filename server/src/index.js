@@ -142,7 +142,7 @@ export class GlobalRoom {
       if (!state || !Array.isArray(state.taken)) state = { taken: [] };
       state.taken = state.taken.filter(entry => entry && typeof entry === "object" && typeof entry.id === "string" && Number.isFinite(entry.at) && now - entry.at < 300000);
       const containerId = typeof payload.containerId === "string" && payload.containerId.length <= 64 ? payload.containerId : "";
-      const validItem = ["coins", "spray", "burger", "kebab", "fries", "icecream", "pizza", "skippy", "apple", "glock", "bomb", "bottle", "boombox"].includes(payload.item);
+      const validItem = ["coins", "spray", "burger", "sandwich", "bat", "boxinggloves", "hammer", "knife", "pogo", "rifle", "kebab", "fries", "icecream", "pizza", "skippy", "apple", "glock", "bomb", "bottle", "boombox"].includes(payload.item);
       const alreadyTaken = state.taken.some(entry => entry.id === containerId);
       const accepted = Boolean(containerId && validItem && payload.bucket === bucket && !alreadyTaken);
       if (accepted) {
