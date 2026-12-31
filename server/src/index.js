@@ -53,7 +53,7 @@ export class GlobalRoom {
         }
         return Response.json({ ok: true, disconnected: sameIpSockets.length });
       }
-      try { target.close(4001, "Kicked by admin"); } catch {}
+      try { target.close(4003, "Kicked by admin"); } catch {}
       return Response.json({ ok: true, disconnected: 1 });
     }
     if (body.action === "unban") {
@@ -107,6 +107,7 @@ export class GlobalRoom {
     } else if (payload.kind === "player" && typeof payload.id === "string" && payload.id.length > 0 && payload.id.length <= 64) {
       const old = socket.deserializeAttachment() || {};
       if (old.id && old.id !== payload.id) return;
+      if (!old.id && this.ctx.getWebSockets().some(client => client !== socket && client.deserializeAttachment()?.id === payload.id)) return;
       if (![payload.x, payload.z, payload.hp].every(Number.isFinite)) return;
       const nick = String(payload.nick || old.nick || "Gracz").replace(/[<>]/g, "").trim().slice(0, 20) || "Gracz";
       const file = ["jeremiasz", "burger", "chase", "wiesniak"].includes(payload.file) ? payload.file : "jeremiasz";
@@ -116,7 +117,7 @@ export class GlobalRoom {
       const z = Math.max(-500, Math.min(500, payload.z));
       const hp = Math.max(0, Math.min(100, payload.hp));
       const ry = Number.isFinite(payload.ry) ? Math.atan2(Math.sin(payload.ry), Math.cos(payload.ry)) : 0;
-      socket.serializeAttachment({ ...old, id: payload.id, nick, joinedAt: old.joinedAt || Date.now() });
+      socket.serializeAttachment({ ...old, id: payload.id, nick, x, z, lastPositionAt: Date.now(), joinedAt: old.joinedAt || Date.now() });
       data = JSON.stringify({ kind: "player", id: payload.id, nick, file, x, z, hp, held, ry });
     } else if (payload.kind === "chat" && typeof payload.text === "string") {
       const attachment = socket.deserializeAttachment() || {};
@@ -127,20 +128,41 @@ export class GlobalRoom {
       if (!text) return;
       socket.serializeAttachment({ ...attachment, lastChatAt: now });
       data = JSON.stringify({ kind: "chat", nick: attachment.nick || "Gracz", text });
-    } else if (payload.kind === "action" && socket.deserializeAttachment()?.id === payload.id) {
+    } else if (payload.kind === "action") {
+      const attachment = socket.deserializeAttachment() || {};
+      if (!attachment.id || attachment.id !== payload.id) return;
+      const now = Date.now();
+      const nearPlayer = (x, z, maxDistance) =>
+        Number.isFinite(attachment.x) && Number.isFinite(attachment.z) &&
+        Number.isFinite(x) && Number.isFinite(z) &&
+        now - (attachment.lastPositionAt || 0) < 1000 &&
+        Math.hypot(x - attachment.x, z - attachment.z) <= maxDistance;
       if (payload.action === "shot" && [payload.x, payload.z, payload.dx, payload.dz].every(Number.isFinite)) {
-        data = JSON.stringify({ kind: "action", action: "shot", id: payload.id, x: payload.x, z: payload.z, dx: payload.dx, dz: payload.dz });
+        const directionLength = Math.hypot(payload.dx, payload.dz);
+        if (now - (attachment.lastShotAt || 0) < 300 || !nearPlayer(payload.x, payload.z, 3) || directionLength < .02 || directionLength > 1.01) return;
+        socket.serializeAttachment({ ...attachment, lastShotAt: now });
+        data = JSON.stringify({ kind: "action", action: "shot", id: attachment.id, x: payload.x, z: payload.z, dx: payload.dx, dz: payload.dz });
       } else if (payload.action === "bomb" && [payload.x, payload.z].every(Number.isFinite)) {
-        data = JSON.stringify({ kind: "action", action: "bomb", id: payload.id, x: payload.x, z: payload.z });
+        if (now - (attachment.lastBombAt || 0) < 500 || !nearPlayer(payload.x, payload.z, 3)) return;
+        socket.serializeAttachment({ ...attachment, lastBombAt: now });
+        data = JSON.stringify({ kind: "action", action: "bomb", id: attachment.id, x: payload.x, z: payload.z });
       } else if (payload.action === "spray" && [payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz].every(Number.isFinite) && Number.isInteger(payload.color) && payload.color >= 1 && payload.color <= 9) {
-        data = JSON.stringify({ kind: "action", action: "spray", id: payload.id, x: payload.x, y: payload.y, z: payload.z, nx: payload.nx, ny: payload.ny, nz: payload.nz, color: payload.color });
+        if (now - (attachment.lastSprayAt || 0) < 18 || !nearPlayer(payload.x, payload.z, 10.5)) return;
+        socket.serializeAttachment({ ...attachment, lastSprayAt: now });
+        data = JSON.stringify({ kind: "action", action: "spray", id: attachment.id, x: payload.x, y: payload.y, z: payload.z, nx: payload.nx, ny: payload.ny, nz: payload.nz, color: payload.color });
       } else if (payload.action === "footballKick" && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
-        data = JSON.stringify({ kind: "action", action: "footballKick", id: payload.id, x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz });
+        if (now - (attachment.lastKickAt || 0) < 250 || !nearPlayer(payload.x, payload.z, 3.5) || Math.hypot(payload.vx, payload.vz) > 11) return;
+        socket.serializeAttachment({ ...attachment, lastKickAt: now });
+        data = JSON.stringify({ kind: "action", action: "footballKick", id: attachment.id, x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz });
       } else return;
     } else if (payload.kind === "hit" && socket.deserializeAttachment()?.id === payload.id && payload.target === payload.id && typeof payload.shooterId === "string" && payload.shooterId !== payload.id) {
-      const shooterOnline = this.ctx.getWebSockets().some(client => client !== socket && client.deserializeAttachment()?.id === payload.shooterId);
+      const shooter = this.ctx.getWebSockets().find(client => client !== socket && client.deserializeAttachment()?.id === payload.shooterId);
+      const shooterState = shooter?.deserializeAttachment() || {};
+      const victim = socket.deserializeAttachment() || {};
+      const now = Date.now();
       const damage = Math.min(20, Math.max(0, Number(payload.damage) || 0));
-      if (!shooterOnline || damage <= 0) return;
+      if (!shooter || now - (shooterState.lastShotAt || 0) > 900 || now - (victim.lastHitAt || 0) < 120 || damage <= 0) return;
+      socket.serializeAttachment({ ...victim, lastHitAt: now });
       data = JSON.stringify({ kind: "hit", id: payload.id, shooterId: payload.shooterId, target: payload.target, damage });
       try { socket.send(data); } catch {}
       return;
