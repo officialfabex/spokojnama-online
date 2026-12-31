@@ -529,28 +529,39 @@ function findSafeDropPosition(pickup,x,z,vx,vz,origin=null){
  if(!physicsWorld?.collidesBox)return {x,z};
  const c=pickup.collision,baseY=pickup.mesh.position.y+c.offsetY;
  const blocked=(px,pz)=>physicsWorld.collidesBox(px,baseY,pz,c.x,c.y,c.z);
+ const nearbyFree=(cx,cz)=>{
+  for(let radius=.28;radius<=1.5;radius+=.08){
+   for(let i=0;i<24;i++){
+    const angle=i/24*Math.PI*2,px=cx+Math.cos(angle)*radius,pz=cz+Math.sin(angle)*radius;
+    if(!blocked(px,pz))return {x:px,z:pz};
+   }
+  }
+  return null;
+ };
  if(origin){
   const dx=x-origin.x,dz=z-origin.z,length=Math.hypot(dx,dz);
   if(length>.001){
-   const nx=dx/length,nz=dz/length,step=.045;let last={x:origin.x+nx*.28,z:origin.z+nz*.28};
-   for(let d=.28;d<=length+.001;d+=step){
-    const candidate={x:origin.x+nx*Math.min(d,length),z:origin.z+nz*Math.min(d,length)};
-    if(blocked(candidate.x,candidate.z))return last;
-    last=candidate;
+   const nx=dx/length,nz=dz/length,step=.045;let lastFree=null;
+   for(let d=0;d<=length+.001;d+=step){
+    const distance=Math.min(d,length),candidate={x:origin.x+nx*distance,z:origin.z+nz*distance};
+    if(blocked(candidate.x,candidate.z))return lastFree||nearbyFree(origin.x,origin.z);
+    lastFree=candidate;
    }
-   return last;
+   if(lastFree)return lastFree;
   }
+  return nearbyFree(origin.x,origin.z);
  }
  if(!blocked(x,z))return {x,z};
  const speed=Math.hypot(vx,vz),nx=speed>.001?vx/speed:0,nz=speed>.001?vz/speed:-1;
  for(let back=.06;back<=1.5;back+=.06){const candidate={x:x-nx*back,z:z-nz*back};if(!blocked(candidate.x,candidate.z))return candidate}
- return {x:x-nx*1.5,z:z-nz*1.5};
+ return nearbyFree(x,z);
 }
 function spawnItemDrop(type,x,z,vx,vz,vy=2.7,delay=0,origin=null){
  const dropId=crypto.randomUUID(),pickup=addPickup(type,x,z,{x:vx,y:vy,z:vz},.22,dropId),safe=findSafeDropPosition(pickup,x,z,vx,vz,origin);
+ if(!safe){const i=itemPickups.indexOf(pickup);if(i>=0)itemPickups.splice(i,1);scene.remove(pickup.mesh);clearItemGroup(pickup.mesh);return false}
  pickup.mesh.position.x=safe.x;pickup.mesh.position.z=safe.z;
  const send=()=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'action',action:'drop',id:clientId,dropId,item:type,x:safe.x,z:safe.z,vx,vz}))};
- if(delay)setTimeout(send,delay);else send();
+ if(delay)setTimeout(send,delay);else send();return true;
 }
 function updatePickupDynamics(dt){
  for(const p of itemPickups){
@@ -572,7 +583,7 @@ function updatePickupDynamics(dt){
  }
 }
 function updatePickupHighlight(){let nearest=null,best=2.25;for(const p of itemPickups){if(p.pendingPickup)continue;const d=p.mesh.position.distanceTo(player.position);if(d<best){best=d;nearest=p}}if(nearest){pickupHighlight.box.setFromObject(nearest.mesh);pickupHighlight.box.expandByScalar(.075);pickupHighlight.visible=true}else pickupHighlight.visible=false}
-function dropItem(){const type=inventory[selectedSlot];if(!type)return;const p=player.position,yaw=player.rotation.y,fx=-Math.sin(yaw),fz=-Math.cos(yaw);if(type==='boombox'&&boomboxMusicOn)setBoomboxMusic(false,false);spawnItemDrop(type,p.x+fx*1.35,p.z+fz*1.35,fx*2.45+(Math.random()-.5)*.35,fz*2.45+(Math.random()-.5)*.35,2.4,0,{x:p.x,z:p.z});inventory.splice(selectedSlot,1);drawInventory();toast('Wyrzucono przedmiot')}
+function dropItem(){const type=inventory[selectedSlot];if(!type)return;const p=player.position,yaw=player.rotation.y,fx=-Math.sin(yaw),fz=-Math.cos(yaw);if(type==='boombox'&&boomboxMusicOn)setBoomboxMusic(false,false);const thrown=spawnItemDrop(type,p.x+fx*1.35,p.z+fz*1.35,fx*2.45+(Math.random()-.5)*.35,fz*2.45+(Math.random()-.5)*.35,2.4,0,{x:p.x,z:p.z});if(!thrown){toast('Brak miejsca na wyrzucenie przedmiotu');return}inventory.splice(selectedSlot,1);drawInventory();toast('Wyrzucono przedmiot')}
 function chooseRespawnPosition(){const a=mapData?.spawns||[],sp=a.length?a[Math.floor(Math.random()*a.length)]:null;if(sp)player.position.set(sp.pos[0]*MAP_SCALE,sp.pos[1]*MAP_SCALE+.02,sp.pos[2]*MAP_SCALE);else player.position.set(0,.02,0)}
 function respawnAfterDeath(){if(deathRespawning)return;deathRespawning=true;const death=player.position.clone(),drops=inventory.splice(0,inventory.length);if(boomboxMusicOn)setBoomboxMusic(false,false);selectedSlot=0;drawInventory();gunAmmo=3;gunReloading=false;updateAmmoHud();const n=Math.max(1,drops.length);drops.forEach((type,i)=>{const a=i/n*Math.PI*2+(Math.random()-.5)*.35,r=.32+Math.random()*.32,speed=1.8+Math.random()*1.25;spawnItemDrop(type,death.x+Math.cos(a)*r,death.z+Math.sin(a)*r,Math.cos(a)*speed,Math.sin(a)*speed,2.6+Math.random()*.8,i*85)});toast('0 HP · wypadasz z przedmiotów');setTimeout(()=>{chooseRespawnPosition();verticalVelocity=0;grounded=true;cameraShake=0;shotRecoil=0;deathRespawning=false;setHealth(100);updateHeldItem();toast('Odrodzono');if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'player',id:clientId,nick,file,x:player.position.x,z:player.position.z,hp:health,held:inventory[selectedSlot]||'',ry:camera.rotation.y,musicOn:false}))},1150)}function setGraffiti(point,normal,color){const n=normal.clone().normalize(),mat=new THREE.MeshBasicMaterial({color:sprayColors[color-1],side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3});const mark=new THREE.Mesh(new THREE.CircleGeometry(.014,7),mat);mark.position.copy(point).addScaledVector(n,.009);mark.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);scene.add(mark);graffitiDots.push(mark);}const graffitiDots=[];function sprayAtTarget(){const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects(scene.children,true).filter(h=>h.object.isInstancedMesh);if(!hits.length||hits[0].distance>9)return;const hit=hits[0],normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld),point=hit.point.clone();setGraffiti(point,normal,sprayColor);if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'action',action:'spray',id:clientId,x:point.x,y:point.y,z:point.z,nx:normal.x,ny:normal.y,nz:normal.z,color:sprayColor}));if(performance.now()-lastSpraySound>180){playSfx('spray');lastSpraySound=performance.now()}}function handleAction(d){if(d.action==='drop'&&d.id!==clientId){const allowed=['glock','burger','bomb','spray','fries','icecream','pizza','skippy','bottle','boombox'];if(allowed.includes(d.item))ensureDropPickup({dropId:d.dropId,item:d.item,x:d.x,z:d.z,vx:d.vx||0,vy:2.65,vz:d.vz||0})}else if(d.action==='pickup'){removePickupByDropId(d.dropId,d.item,d.by)}else if(d.action==='footballKick'){if(football){football.position.set(d.x,.42,d.z);football.userData.vx=d.vx;football.userData.vz=d.vz}}else if(d.action==='spray'&&d.id!==clientId){setGraffiti(new THREE.Vector3(d.x,d.y,d.z),new THREE.Vector3(d.nx,d.ny,d.nz),d.color)}else if(d.action==='bomb'){const bomb=new THREE.Mesh(new THREE.SphereGeometry(.25,14,10),new THREE.MeshStandardMaterial({color:0x202327,metalness:.5}));bomb.position.set(d.x,.28,d.z);scene.add(bomb);setTimeout(()=>{scene.remove(bomb);breakMapAt(d.x,d.z,3.8);const flash=new THREE.Mesh(new THREE.SphereGeometry(3.8,18,12),new THREE.MeshBasicMaterial({color:0xff7a20,transparent:true,opacity:.32,depthWrite:false}));flash.position.set(d.x,1,d.z);scene.add(flash);setTimeout(()=>scene.remove(flash),260);if(player.position.distanceTo(new THREE.Vector3(d.x,player.position.y,d.z))<3.8){setHealth(health-50);toast('Bomba! -50 HP')}},1900)}}function useItem(){const type=inventory[selectedSlot];if(!type){toast('Pusty slot');return}if(type==='glock'){if(gunReloading){toast('Przeładowywanie…');return}if(gunAmmo<=0){toast('Brak amunicji · naciśnij R');return}const now=performance.now();if(now-lastShot<360)return;lastShot=now;gunAmmo--;updateAmmoHud();const p=player.position,dir=camera.getWorldDirection(new THREE.Vector3());if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'action',action:'shot',id:clientId,x:p.x,z:p.z,dx:dir.x,dz:dir.z}));showShotEffect(dir);playSfx('gun')}else if(['burger','fries','icecream','pizza','skippy'].includes(type)){const hp={burger:50,fries:30,icecream:60,pizza:50,skippy:100}[type];setHealth(health+hp);inventory.splice(selectedSlot,1);drawInventory();toast('+'+hp+' HP')}else if(type==='bomb'){const p=player.position;if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'action',action:'bomb',id:clientId,x:p.x,z:p.z}));inventory.splice(selectedSlot,1);drawInventory();toast('Bomba wybuchnie za chwilę')}else if(type==='spray'){sprayAtTarget()}else if(type==='boombox'){toggleBoombox()}}function reloadGun(){if(!controls.isLocked||inventory[selectedSlot]!=='glock'||gunReloading||gunAmmo>=3)return;gunReloading=true;updateAmmoHud();toast('Przeładowywanie…');setTimeout(()=>{gunAmmo=3;gunReloading=false;updateAmmoHud();toast('Przeładowano · 3/3')},850)}addEventListener('keydown',e=>{if(e.code==='KeyR'&&!e.repeat)reloadGun()});
 async function start(){nick=document.querySelector('#nick').value.trim();refreshPlayerList();if(!/^[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż]{5,20}$/.test(nick)){status.textContent='Nick: wpisz 5–20 liter bez spacji i cyfr.';return}if(mapPromise)await mapPromise;if(!mapReady){status.textContent='Nie udało się wczytać mapy.';return}if(mapData.spawns.length){const spawn=mapData.spawns[Math.floor(Math.random()*mapData.spawns.length)];player.position.set(spawn.pos[0]*MAP_SCALE,spawn.pos[1]*MAP_SCALE+.02,spawn.pos[2]*MAP_SCALE);}updateLocalAvatar();document.querySelector('#start').style.display='none';document.querySelector('#hud').style.display='block';controls.lock();if(!socket)connect()}
