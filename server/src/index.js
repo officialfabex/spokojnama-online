@@ -104,6 +104,15 @@ export class GlobalRoom {
         try { client.send(reply); } catch {}
       }
       return;
+    } else if (payload.kind === "graffitiSync" && socket.deserializeAttachment()?.id === payload.id) {
+      const bucket = Math.floor(Date.now() / 1200000);
+      let state = await this.ctx.storage.get("graffitiState");
+      if (!state || state.bucket !== bucket) {
+        state = { bucket, marks: [] };
+        await this.ctx.storage.put("graffitiState", state);
+      }
+      try { socket.send(JSON.stringify({ kind: "graffitiState", bucket, marks: state.marks || [] })); } catch {}
+      return;
     } else if (payload.kind === "player" && typeof payload.id === "string" && payload.id.length > 0 && payload.id.length <= 64) {
       const old = socket.deserializeAttachment() || {};
       if (old.id && old.id !== payload.id) return;
@@ -127,7 +136,7 @@ export class GlobalRoom {
       const text = payload.text.trim().slice(0, 240);
       if (!text) return;
       socket.serializeAttachment({ ...attachment, lastChatAt: now });
-      data = JSON.stringify({ kind: "chat", nick: attachment.nick || "Gracz", text });
+      data = JSON.stringify({ kind: "chat", id: attachment.id, nick: attachment.nick || "Gracz", text });
     } else if (payload.kind === "action") {
       const attachment = socket.deserializeAttachment() || {};
       if (!attachment.id || attachment.id !== payload.id) return;
@@ -149,6 +158,13 @@ export class GlobalRoom {
       } else if (payload.action === "spray" && [payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz].every(Number.isFinite) && Number.isInteger(payload.color) && payload.color >= 1 && payload.color <= 9) {
         if (now - (attachment.lastSprayAt || 0) < 18 || !nearPlayer(payload.x, payload.z, 19.5)) return;
         socket.serializeAttachment({ ...attachment, lastSprayAt: now });
+        const bucket = Math.floor(now / 1200000);
+        let graffitiState = await this.ctx.storage.get("graffitiState");
+        if (!graffitiState || graffitiState.bucket !== bucket) graffitiState = { bucket, marks: [] };
+        if ((graffitiState.marks || []).length < 3000) {
+          graffitiState.marks.push([payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz, payload.color]);
+          await this.ctx.storage.put("graffitiState", graffitiState);
+        }
         data = JSON.stringify({ kind: "action", action: "spray", id: attachment.id, x: payload.x, y: payload.y, z: payload.z, nx: payload.nx, ny: payload.ny, nz: payload.nz, color: payload.color });
       } else if (payload.action === "footballKick" && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
         if (now - (attachment.lastKickAt || 0) < 250 || !nearPlayer(payload.x, payload.z, 3.5) || Math.hypot(payload.vx, payload.vz) > 11) return;
@@ -174,6 +190,25 @@ export class GlobalRoom {
     for (const client of this.ctx.getWebSockets()) {
       if (payload.kind === "player" && client === socket) continue;
       try { client.send(data); } catch {}
+    }
+    // Server-authoritative arcade hit test against each target's latest X/Z position.
+    if (payload.kind === "action" && payload.action === "shot") {
+      const length = Math.hypot(payload.dx, payload.dz);
+      if (length > .02) {
+        const dirX = payload.dx / length, dirZ = payload.dz / length, now = Date.now();
+        for (const target of this.ctx.getWebSockets()) {
+          if (target === socket) continue;
+          const state = target.deserializeAttachment() || {};
+          if (!state.id || !Number.isFinite(state.x) || !Number.isFinite(state.z) || now - (state.lastPositionAt || 0) > 1000 || now - (state.lastHitAt || 0) < 120) continue;
+          const rx = state.x - payload.x, rz = state.z - payload.z;
+          const along = rx * dirX + rz * dirZ;
+          const side = Math.abs(rx * dirZ - rz * dirX);
+          if (along > .45 && along < 28 && side < .9) {
+            target.serializeAttachment({ ...state, lastHitAt: now });
+            try { target.send(JSON.stringify({ kind: "hit", id: state.id, shooterId: payload.id, target: state.id, damage: 20 })); } catch {}
+          }
+        }
+      }
     }
   }
 
