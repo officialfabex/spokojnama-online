@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spokojnama Online · prototyp</title>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spokojnama Online</title>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&display=swap');*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#85b9df;color:#f7f5e9;font:15px 'Arimo',sans-serif}#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}#start{position:fixed;inset:0;display:grid;place-items:center;background:#15283899;z-index:3;padding:16px}.box{width:min(440px,100%);background:#15232bea;border:1px solid #ffffff3b;border-radius:12px;padding:22px;box-shadow:0 12px 40px #0005}.box h1{margin:0 0 4px;font-size:26px}.box p{margin:0 0 16px;color:#c5d5df}.label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px;color:#b9d1de}input,button{font:inherit;border-radius:7px;border:1px solid #ffffff40;padding:10px;background:#0d1922;color:#fff}input{width:100%}button{cursor:pointer}button:hover{filter:brightness(1.2)}.chars{display:flex;gap:6px;flex-wrap:wrap}.chars button{flex:1;min-width:78px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.chars img{height:56px;max-width:48px;object-fit:contain;display:block;margin:0 auto 4px}.chars .selected{outline:2px solid #98e3ff;background:#244456}.primary{width:100%;margin-top:14px;background:#a4e86c;color:#15232b;border:0;font-weight:800}.status{font-size:12px;min-height:17px;margin-top:8px;color:#b8d8e6}#hud{display:none;position:fixed;inset:0;pointer-events:none;z-index:2}.hudtop{display:flex;justify-content:space-between;padding:14px;gap:8px}.pill{background:#10202bd9;border:1px solid #ffffff3b;padding:10px 12px;border-radius:8px;font-weight:700}.coinPill{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #e8c86b66;border-radius:10px;background:linear-gradient(135deg,#182a35ed,#101a25ed);box-shadow:0 4px 18px #0004;color:#fff;font:700 14px 'Arimo',sans-serif}.coinGlyph{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:linear-gradient(145deg,#ffe68a,#d99b22);color:#80520a;font-size:17px;text-shadow:0 1px #fff8}.coinLabel{font-size:10px;letter-spacing:1px;color:#c5d2d9}.coinPill b{min-width:24px;text-align:right;font-size:16px;font-variant-numeric:tabular-nums}.hpbar{display:inline-block;width:120px;height:10px;background:#552f30;border-radius:8px;margin-left:8px;overflow:hidden;vertical-align:middle}.hpbar i{display:block;width:100%;height:100%;background:#79df83}.hint{position:absolute;bottom:14px;left:14px}.room{position:absolute;top:68px;left:14px;font-size:12px}.cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px;text-shadow:0 1px 5px #000}.chat{position:absolute;right:14px;bottom:14px;width:min(320px,calc(100vw - 28px));height:220px;display:flex;flex-direction:column;gap:7px;padding:10px;background:#10202bd9;border:1px solid #ffffff3b;border-radius:9px;pointer-events:auto}.chatlog{flex:1;overflow:auto;display:flex;flex-direction:column;gap:4px;font-size:13px;overflow-wrap:anywhere}.chatrow{display:flex;gap:6px}.chatrow input{min-width:0;flex:1;padding:8px}.chatrow button{padding:8px 11px;background:#a4e86c;color:#15232b;font-weight:700}.chatmsg b{color:#a4e86c}.inventory{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto}.slot{min-width:118px;height:48px;text-align:left;background:#10202be8;border:1px solid #ffffff55;padding:6px 9px;font-size:12px}.slot.active{outline:2px solid #a4e86c}.slot small{display:block;color:#a8c6d6}.toast{position:absolute;left:50%;top:74px;transform:translateX(-50%);padding:8px 12px;background:#10202be8;border-radius:7px;opacity:0;transition:opacity .15s}.toast.show{opacity:1}#sprayHud{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);display:none;align-items:center;gap:9px;padding:6px 10px;background:#10202bd9;border:1px solid #ffffff55;border-radius:8px;font:600 13px 'Arimo',sans-serif;pointer-events:none}#sprayHud.show{display:flex}#sprayHud.show{display:flex}#ammoHud{position:absolute;right:14px;bottom:128px;display:none;align-items:center;gap:8px;padding:8px 11px;background:#10202bd9;border:1px solid #ffffff55;border-radius:8px;font:700 12px 'Arimo',sans-serif;pointer-events:none}#ammoHud.show{display:flex}#ammoHud b{font-size:20px;color:#ffe08a;font-variant-numeric:tabular-nums}#ammoHud small{color:#b8cbd5;font-size:10px}#spraySwatch{width:20px;height:20px;border:2px solid #ffffffbb;border-radius:5px;box-shadow:0 1px 5px #0008}@media(max-width:500px){.box{padding:17px}.box h1{font-size:23px}.hpbar{width:75px}.pill{padding:8px;font-size:12px}.chat{height:150px;width:190px;bottom:72px}.inventory{left:10px;right:10px;bottom:10px;transform:none;justify-content:center}.slot{min-width:0;flex:1;padding:5px;font-size:10px}}
@@ -59,6 +59,124 @@
  .hpbar{width:92px}
  .shopCards{gap:6px}
  .shopCard{padding:10px 4px}
+}
+</style>
+<style id="hotbar-polish">
+/* Jeden spójny pasek hotbara */
+#hud .inventory{
+  position:fixed;
+  left:50%;
+  right:auto;
+  bottom:18px;
+  transform:translateX(-50%);
+  display:grid;
+  grid-template-columns:repeat(5,64px);
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  width:max-content;
+  max-width:calc(100vw - 24px);
+  padding:8px;
+  margin:0;
+  background:rgba(13,25,35,.88);
+  border:1px solid rgba(220,238,245,.22);
+  border-radius:14px;
+  box-shadow:0 8px 26px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.05);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+#hud .slot{
+  box-sizing:border-box;
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:64px;
+  min-width:64px;
+  height:64px;
+  flex:none;
+  margin:0;
+  padding:5px;
+  overflow:hidden;
+  border:1px solid rgba(225,239,245,.16);
+  border-radius:10px;
+  background:linear-gradient(145deg,rgba(43,62,75,.94),rgba(22,36,47,.96));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 2px 6px rgba(0,0,0,.16);
+  transition:background .12s,border-color .12s,transform .12s,box-shadow .12s;
+}
+#hud .slot:hover{background:linear-gradient(145deg,rgba(55,78,91,.98),rgba(27,44,56,.98))}
+#hud .slot.active{
+  border:1px solid #b5ef8c;
+  outline:2px solid rgba(164,232,108,.78);
+  outline-offset:0;
+  background:linear-gradient(145deg,#334b42,#20392f);
+  box-shadow:0 0 0 2px rgba(164,232,108,.10),0 0 15px rgba(164,232,108,.19),inset 0 1px 0 rgba(255,255,255,.1);
+}
+#hud .slot small{
+  display:block!important;
+  position:absolute;
+  z-index:2;
+  top:4px;
+  left:6px;
+  margin:0;
+  padding:0;
+  color:rgba(232,242,246,.76);
+  font:700 10px/1 'Arimo',sans-serif;
+  text-shadow:0 1px 3px #000;
+  pointer-events:none;
+}
+#hud .slot.active small{color:#d9ffc2}
+#hud .slot strong{display:none!important}
+#hud .itemIcon{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  margin:0;
+  padding:0;
+  grid-row:auto;
+}
+#hud .itemViewport{
+  display:block;
+  flex:none;
+  width:48px;
+  height:48px;
+  margin:0;
+  padding:0;
+  overflow:visible;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+#hud .emptyIcon{
+  display:block;
+  width:22px;
+  height:22px;
+  margin:0;
+  border:1px dashed rgba(215,232,240,.42);
+  border-radius:7px;
+  opacity:.58;
+}
+@media(max-width:500px){
+  #hud .inventory{
+    bottom:12px;
+    gap:5px;
+    padding:6px;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    width:min(100%,360px);
+  }
+  #hud .slot{
+    width:100%;
+    min-width:0;
+    height:56px;
+    padding:3px;
+  }
+  #hud .itemViewport{width:44px;height:44px}
+  #hud .slot small{top:3px;left:5px;font-size:9px}
 }
 </style></head>
 <body><div id="containerLoot"></div><div id="mapReset"><b id="resetClock">20:00</b></div><section id="adminApp"><div class="adminShell"><header class="adminTop"><div><h1>Spokojnama <span style="color:#9be0ad">/ admin</span></h1><div class="adminSub">Panel zarządzania serwerem</div></div><button class="adminBtn" id="adminExit">WYJDŹ</button></header><section class="adminPanel adminLogin" id="adminLoginBox"><h2>Logowanie administratora</h2><input id="adminTokenInput" type="password" autocomplete="current-password" placeholder="Token administratora"><button class="adminBtn good" id="adminLoginBtn" style="width:100%;margin-top:10px">ZALOGUJ</button><div class="adminStatus" id="adminLoginStatus"></div><p class="adminNotice">Panel jest chroniony tokenem serwerowym. Token nie jest zapisany w kodzie strony.</p></section><div id="adminDashboard" hidden><div class="adminStats"><div class="adminStat"><span>GRACZE ONLINE</span><b id="adminPlayerCount">0</b></div><div class="adminStat"><span>ZBANOWANE IP</span><b id="adminBanCount">0</b></div><div class="adminStat"><span>STATUS SERWERA</span><b id="adminServerStatus">ONLINE</b></div></div><section class="adminPanel"><h2>Serwer</h2><div class="adminActions"><button class="adminBtn danger" id="adminShutdown">SHUTDOWN SERWERA</button><button class="adminBtn good" id="adminResume">URUCHOM SERWER</button><button class="adminBtn" id="adminRefresh">ODŚWIEŻ</button></div><div class="adminStatus" id="adminActionStatus"></div></section><section class="adminPanel"><h2>Aktualni gracze</h2><div id="adminPlayers"><div class="adminEmpty">Ładowanie…</div></div></section><section class="adminPanel"><h2>Zbanowane IP</h2><div id="adminBans"><div class="adminEmpty">Brak danych</div></div><p class="adminNotice">Adresy IP są przechowywane jako skróty kryptograficzne i nie są wyświetlane w panelu.</p></section></div></div></section><div id="game"></div><section id="start"><div class="box"><h1>Spokojnama Online</h1><p>Spokojnama online w przeglądarce.</p>
