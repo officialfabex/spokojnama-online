@@ -236,7 +236,7 @@
 #playerList{position:absolute;right:14px;top:14px;width:min(210px,42vw);max-height:42vh;overflow:hidden;padding:9px 10px;background:#10202be8;border:1px solid #ffffff44;border-radius:9px;box-shadow:0 4px 18px #0004;pointer-events:none;color:#f4f8fa;font:600 11px 'Arimo',sans-serif}
 #playerList header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:#b9ccd5;letter-spacing:1px;font-size:10px}
 #playerRows{display:flex;flex-direction:column;gap:4px;max-height:calc(42vh - 38px);overflow-y:auto}
-.playerRow{display:flex;align-items:center;gap:7px;min-height:22px;padding:3px 5px;border-radius:5px;background:#ffffff0b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playerRow{display:flex;align-items:center;gap:7px;min-height:22px;padding:3px 5px;border-radius:5px;background:#ffffff0b;white-space:nowrap;overflow:hidden}.playerName{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis}
 .playerDot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#a4e86c;box-shadow:0 0 7px #a4e86c88}
 .playerRow.local{color:#a4e86c}
 .playerTag{margin-left:auto;color:#8da5b2;font-size:9px}
@@ -665,7 +665,7 @@ function refreshPlayerList(){
  const players=[{nick:nick||'Ty',local:true,hp:health},...Array.from(remotes.values()).map(r=>({nick:r.nick||'Gracz',local:false,hp:r.hp??100}))];
  const signature=players.map(p=>(p.local?'*':'')+p.nick+':'+Math.round(p.hp)).join('|');if(signature===playerListSignature)return;playerListSignature=signature;
  count.textContent=String(players.length);rows.replaceChildren();
- for(const p of players){const row=document.createElement('div');row.className='playerRow'+(p.local?' local':'');const dot=document.createElement('i');dot.className='playerDot';const name=document.createElement('span');name.textContent=p.nick;row.append(dot,name);const hp=Math.max(0,Math.min(100,Math.round(p.hp)));const healthBox=document.createElement('span');healthBox.className='playerHealth';const value=document.createElement('b');value.textContent=String(hp);const track=document.createElement('i');const fill=document.createElement('span');fill.style.width=hp+'%';fill.style.background=hp<=25?'#ed6a70':hp<=55?'#e7c45c':'#79df83';track.append(fill);healthBox.append(value,track);row.append(healthBox);if(p.local){const tag=document.createElement('small');tag.className='playerTag';tag.textContent='TY';row.append(tag)}rows.append(row)}
+ for(const p of players){const row=document.createElement('div');row.className='playerRow'+(p.local?' local':'');const dot=document.createElement('i');dot.className='playerDot';const name=document.createElement('span');name.className='playerName';name.textContent=p.nick;row.append(dot,name);const hp=Math.max(0,Math.min(100,Math.round(p.hp)));const healthBox=document.createElement('span');healthBox.className='playerHealth';const value=document.createElement('b');value.textContent=String(hp);const track=document.createElement('i');const fill=document.createElement('span');fill.style.width=hp+'%';fill.style.background=hp<=25?'#ed6a70':hp<=55?'#e7c45c':'#79df83';track.append(fill);healthBox.append(value,track);row.append(healthBox);if(p.local){const tag=document.createElement('small');tag.className='playerTag';tag.textContent='TY';row.append(tag)}rows.append(row)}
 }
 function setRemote(d){
   if(!remotes.has(d.id)){
@@ -771,6 +771,7 @@ function renderItemPreviews(){
   const pr=itemPreviewRenderer,oldAuto=pr.autoClear;
   pr.autoClear=false;pr.setScissorTest(false);pr.setViewport(0,0,buffer.x,buffer.y);pr.setClearColor(0x000000,0);pr.clear(true,true,true);
   if(!icons.length){pr.autoClear=oldAuto;return}
+  for(const entry of previewModels.values())entry.visible=false;
   pr.setScissorTest(true);
   for(const icon of icons){
     const type=icon.dataset.item,rect=icon.getBoundingClientRect();
@@ -780,11 +781,10 @@ function renderItemPreviews(){
     if(rect.width<2||rect.height<2||x+width<0||y+height<0||x>buffer.x||y>buffer.y)continue;
     let model=previewModels.get(type);
     if(!model){model=itemModel(type);model.scale.setScalar(type==='bottle'?1.02:.98);model.position.y=-.29;model.rotation.y=.62;previewModels.set(type,model);itemPreviewScene.add(model)}
-    for(const entry of previewModels.values())entry.visible=false;
     model.visible=true;
     itemPreviewCamera.aspect=width/height;itemPreviewCamera.updateProjectionMatrix();
     pr.setViewport(x,y,width,height);pr.setScissor(x,y,width,height);
-    pr.clear(true,true,true);pr.render(itemPreviewScene,itemPreviewCamera);
+    pr.clear(true,true,true);pr.render(itemPreviewScene,itemPreviewCamera);model.visible=false;
   }
   pr.setScissorTest(false);pr.setViewport(0,0,buffer.x,buffer.y);pr.autoClear=oldAuto;
 }
