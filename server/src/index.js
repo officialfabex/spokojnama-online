@@ -26,6 +26,25 @@ export class GlobalRoom {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  async removeWallGraffiti(wallId, bucket) {
+    const meta = await this.ctx.storage.get("graffitiMeta");
+    if (!meta || meta.bucket !== bucket || !Number.isFinite(meta.count) || meta.count <= 0) return 0;
+    const marks = [];
+    for (let i = 0; i < Math.ceil(meta.count / 100); i++) {
+      const chunk = await this.ctx.storage.get("graffiti:" + bucket + ":" + i);
+      if (!Array.isArray(chunk)) continue;
+      for (const mark of chunk) if (!(Array.isArray(mark) && mark[8] === wallId)) marks.push(mark);
+    }
+    const removed = meta.count - marks.length;
+    if (removed <= 0) return 0;
+    for (let i = 0; i < Math.ceil(meta.count / 100); i++) await this.ctx.storage.delete("graffiti:" + bucket + ":" + i);
+    for (let i = 0; i < Math.ceil(marks.length / 100); i++) {
+      await this.ctx.storage.put("graffiti:" + bucket + ":" + i, marks.slice(i * 100, (i + 1) * 100));
+    }
+    await this.ctx.storage.put("graffitiMeta", { bucket, count: marks.length });
+    return removed;
+  }
+
   async resetRound(startedAt = Date.now()) {
     for (const prefix of ["worldDrop:", "graffiti:", "worldWall:"]) {
       const entries = await this.ctx.storage.list({ prefix });
@@ -242,6 +261,17 @@ export class GlobalRoom {
         data = JSON.stringify({ kind: "action", action: "bomb", id: attachment.id, x: payload.x, z: payload.z });
       } else if (payload.action === "spray" && [payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz].every(Number.isFinite) && Number.isInteger(payload.color) && payload.color >= 1 && payload.color <= 10 && Number.isInteger(payload.size ?? 1) && (payload.size ?? 1) >= 1 && (payload.size ?? 1) <= 9) {
         if (now - (attachment.lastSprayAt || 0) < 18 || !nearPlayer(payload.x, payload.z, 19.5)) return;
+        let wallId = null;
+        if (payload.wallId !== undefined && payload.wallId !== null) {
+          if (typeof payload.wallId !== "string" || payload.wallId.length > 64) return;
+          const wall = await this.ctx.storage.get("worldWall:" + payload.wallId);
+          if (!wall || !nearPlayer(wall.x, wall.z, 6.2)) return;
+          const dx = payload.x - wall.x, dz = payload.z - wall.z;
+          const c = Math.cos(wall.yaw || 0), sn = Math.sin(wall.yaw || 0);
+          const localX = dx * c - dz * sn, localZ = dx * sn + dz * c;
+          if (Math.abs(localX) > 2.08 || Math.abs(localZ) > 0.42 || payload.y < wall.y - 1.6 || payload.y > wall.y + 1.6) return;
+          wallId = wall.id;
+        }
         socket.serializeAttachment({ ...attachment, lastSprayAt: now });
         const bucket = Math.floor(now / 1800000);
         let graffitiMeta = await this.ctx.storage.get("graffitiMeta");
@@ -254,12 +284,12 @@ export class GlobalRoom {
           const chunkIndex = Math.floor(graffitiMeta.count / 100);
           const chunkKey = "graffiti:" + bucket + ":" + chunkIndex;
           const chunk = await this.ctx.storage.get(chunkKey) || [];
-          chunk.push([payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz, payload.color, payload.size ?? 1]);
+          chunk.push([payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz, payload.color, payload.size ?? 1, wallId]);
           await this.ctx.storage.put(chunkKey, chunk);
           graffitiMeta.count++;
           await this.ctx.storage.put("graffitiMeta", graffitiMeta);
         }
-        data = JSON.stringify({ kind: "action", action: "spray", id: attachment.id, x: payload.x, y: payload.y, z: payload.z, nx: payload.nx, ny: payload.ny, nz: payload.nz, color: payload.color, size: payload.size ?? 1 });
+        data = JSON.stringify({ kind: "action", action: "spray", id: attachment.id, x: payload.x, y: payload.y, z: payload.z, nx: payload.nx, ny: payload.ny, nz: payload.nz, color: payload.color, size: payload.size ?? 1, wallId });
       } else if (payload.action === "footballKick" && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
         if (now - (attachment.lastKickAt || 0) < 250 || !nearPlayer(payload.x, payload.z, 3.5) || Math.hypot(payload.vx, payload.vz) > 11) return;
         socket.serializeAttachment({ ...attachment, lastKickAt: now });
@@ -283,10 +313,13 @@ export class GlobalRoom {
         if (!wall || !nearPlayer(wall.x, wall.z, 6.2)) return;
         const damage = { glock: 20, rifle: 3, boxinggloves: 40, knife: 20 }[payload.weapon];
         wall.hp = Math.max(0, (Number(wall.hp) || 100) - damage);
-        if (wall.hp <= 0) await this.ctx.storage.delete(wallKey);
-        else await this.ctx.storage.put(wallKey, wall);
+        let removedGraffiti = 0;
+        if (wall.hp <= 0) {
+          await this.ctx.storage.delete(wallKey);
+          removedGraffiti = await this.removeWallGraffiti(wall.id, Math.floor(now / 1800000));
+        } else await this.ctx.storage.put(wallKey, wall);
         socket.serializeAttachment({ ...attachment, lastWallHitAt: now });
-        data = JSON.stringify({ kind: "action", action: "wallDamage", wallId: wall.id, hp: wall.hp, destroyed: wall.hp <= 0 });
+        data = JSON.stringify({ kind: "action", action: "wallDamage", wallId: wall.id, hp: wall.hp, destroyed: wall.hp <= 0, removedGraffiti });
       } else return;
     } else if (payload.kind === "hit" && socket.deserializeAttachment()?.id === payload.id && payload.target === payload.id && typeof payload.shooterId === "string" && payload.shooterId !== payload.id) {
       const shooter = this.ctx.getWebSockets().find(client => client !== socket && client.deserializeAttachment()?.id === payload.shooterId);
