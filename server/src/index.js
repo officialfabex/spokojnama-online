@@ -196,7 +196,7 @@ export class GlobalRoom {
       if (!state || !Array.isArray(state.taken)) state = { taken: [] };
       state.taken = state.taken.filter(entry => entry && typeof entry === "object" && typeof entry.id === "string" && Number.isFinite(entry.at) && now - entry.at < 300000);
       const containerId = typeof payload.containerId === "string" && payload.containerId.length <= 64 ? payload.containerId : "";
-      const validItem = ["coins", "spray", "burger", "sandwich", "bat", "boxinggloves", "hammer", "knife", "pogo", "lawnmower", "rifle", "kebab", "fries", "icecream", "pizza", "skippy", "apple", "glock", "bomb", "bottle", "boombox"].includes(payload.item);
+      const validItem = ["coins", "spray", "burger", "sandwich", "bat", "boxinggloves", "hammer", "knife", "pogo", "lawnmower", "rifle", "kebab", "fries", "icecream", "pizza", "skippy", "apple", "glock", "bomb", "bottle", "bottle_green", "bottle_blue", "bottle_amber", "bottle_clear", "bottle_purple", "boombox"].includes(payload.item);
       const alreadyTaken = state.taken.some(entry => entry.id === containerId);
       const accepted = Boolean(containerId && validItem && payload.bucket === bucket && !alreadyTaken);
       if (accepted) {
@@ -237,7 +237,7 @@ export class GlobalRoom {
       const skippyPass = typeof old.skippyPass === "boolean" ? old.skippyPass : Boolean(old.ipHash && await this.ctx.storage.get("skippyPass:" + old.ipHash));
       const requestedFile = typeof payload.file === "string" ? payload.file : "jeremiasz";
       const file = basicFiles.includes(requestedFile) || (skippyPass && premiumFiles.includes(requestedFile)) ? requestedFile : "jeremiasz";
-      const heldItems = ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "boombox"];
+      const heldItems = ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "bottle_green", "bottle_blue", "bottle_amber", "bottle_clear", "bottle_purple", "boombox"];
       const held = typeof payload.held === "string" && heldItems.includes(payload.held) ? payload.held : "";
       const x = Math.max(-500, Math.min(500, payload.x));
       const z = Math.max(-500, Math.min(500, payload.z));
@@ -279,18 +279,19 @@ export class GlobalRoom {
         now - (attachment.lastPositionAt || 0) < 1000 &&
         Math.hypot(x - attachment.x, z - attachment.z) <= maxDistance;
       if (payload.action === "mowerTick" && [payload.x, payload.z].every(Number.isFinite)) {
-        if (attachment.held !== "lawnmower" || now - (attachment.lastMowerTickAt || 0) < 90 || !nearPlayer(payload.x, payload.z, 1.5)) return;
+        if (attachment.held !== "lawnmower" || now - (attachment.lastMowerTickAt || 0) < 100 || !nearPlayer(payload.x, payload.z, 1.5)) return;
         socket.serializeAttachment({ ...attachment, lastMowerTickAt: now });
         for (const target of this.ctx.getWebSockets()) {
           if (target === socket) continue;
           const state = target.deserializeAttachment() || {};
-          if (!state.id || state.held === "lawnmower" || !Number.isFinite(state.x) || !Number.isFinite(state.z) || now - (state.lastPositionAt || 0) > 1000 || now - (state.lastMowerHitAt || 0) < 90) continue;
-          if (Math.hypot(state.x - payload.x, state.z - payload.z) > 1.35) continue;
+          if (!state.id || state.held === "lawnmower" || !Number.isFinite(state.x) || !Number.isFinite(state.z) || now - (state.lastPositionAt || 0) > 1000 || now - (state.lastMowerHitAt || 0) < 110) continue;
+          const dx = state.x - payload.x, dz = state.z - payload.z, distance = Math.hypot(dx, dz);
+          if (distance > 1.85) continue;
           target.serializeAttachment({ ...state, lastMowerHitAt: now });
-          try { target.send(JSON.stringify({ kind: "hit", id: state.id, shooterId: attachment.id, target: state.id, damage: 2 })); } catch {}
+          try { target.send(JSON.stringify({ kind: "hit", id: state.id, shooterId: attachment.id, target: state.id, damage: 4, kx: distance > .01 ? dx / distance * 1.1 : 0, kz: distance > .01 ? dz / distance * 1.1 : 0 })); } catch {}
         }
         return;
-      } else if (payload.action === "drop" && typeof payload.item === "string" && typeof payload.dropId === "string" && payload.dropId.length <= 64 && ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "boombox"].includes(payload.item) && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
+      } else if (payload.action === "drop" && typeof payload.item === "string" && typeof payload.dropId === "string" && payload.dropId.length <= 64 && ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "bottle_green", "bottle_blue", "bottle_amber", "bottle_clear", "bottle_purple", "boombox"].includes(payload.item) && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
         const speed = Math.hypot(payload.vx, payload.vz);
         const dropKey = "worldDrop:" + payload.dropId;
         if (now - (attachment.lastDropAt || 0) < 65 || !nearPlayer(payload.x, payload.z, 3.8) || speed > 5.5 || await this.ctx.storage.get(dropKey)) return;
