@@ -60,6 +60,7 @@ export class GlobalRoom {
     await this.ctx.storage.delete("lootState");
     await this.ctx.storage.delete("serverPaused");
     await this.ctx.storage.delete("planeState");
+    await this.ctx.storage.delete("footballState");
     await this.ctx.storage.put("roundStartedAt", startedAt);
     const message = JSON.stringify({ kind: "roundReset", startedAt });
     for (const client of this.ctx.getWebSockets()) {
@@ -161,6 +162,10 @@ export class GlobalRoom {
       } else {
         try { socket.send(JSON.stringify({ kind: "roundState", startedAt })); } catch {}
       }
+      return;
+    } else if (payload.kind === "footballSync" && socket.deserializeAttachment()?.id === payload.id) {
+      const state = await this.ctx.storage.get("footballState");
+      try { socket.send(JSON.stringify({ kind: "footballState", state, serverNow: Date.now() })); } catch {}
       return;
     } else if (payload.kind === "mapBlastSync" && socket.deserializeAttachment()?.id === payload.id) {
       const stored = await this.ctx.storage.list({ prefix: "mapBlast:" });
@@ -353,8 +358,23 @@ export class GlobalRoom {
         data = JSON.stringify({ kind: "action", action: "spray", id: attachment.id, x: payload.x, y: payload.y, z: payload.z, nx: payload.nx, ny: payload.ny, nz: payload.nz, color: payload.color, size: payload.size ?? 1, wallId });
       } else if (payload.action === "footballKick" && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
         if (now - (attachment.lastKickAt || 0) < 250 || !nearPlayer(payload.x, payload.z, 3.5) || Math.hypot(payload.vx, payload.vz) > 11) return;
+        const state = { x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz, at: now, owner: attachment.id };
+        await this.ctx.storage.put("footballState", state);
         socket.serializeAttachment({ ...attachment, lastKickAt: now });
-        data = JSON.stringify({ kind: "action", action: "footballKick", id: attachment.id, x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz });
+        data = JSON.stringify({ kind: "action", action: "footballKick", id: attachment.id, x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz, at: now });
+      } else if (payload.action === "footballUpdate" && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
+        const state = await this.ctx.storage.get("footballState");
+        if (!state || state.owner !== attachment.id || now - (attachment.lastFootballUpdateAt || 0) < 450 || Math.hypot(payload.vx, payload.vz) > 11 || Math.abs(payload.x) > 200 || Math.abs(payload.z) > 200) return;
+        const next = { x: payload.x, z: payload.z, vx: payload.vx, vz: payload.vz, at: now, owner: attachment.id };
+        await this.ctx.storage.put("footballState", next);
+        socket.serializeAttachment({ ...attachment, lastFootballUpdateAt: now });
+        data = JSON.stringify({ kind: "action", action: "footballUpdate", id: attachment.id, owner: attachment.id, ...next });
+      } else if (payload.action === "footballReset" && [payload.x, payload.z].every(Number.isFinite)) {
+        if (now - (attachment.lastFootballResetAt || 0) < 350 || Math.abs(payload.x) > 200 || Math.abs(payload.z) > 200) return;
+        const state = { x: payload.x, z: payload.z, vx: 0, vz: 0, at: now, owner: null };
+        await this.ctx.storage.put("footballState", state);
+        socket.serializeAttachment({ ...attachment, lastFootballResetAt: now });
+        data = JSON.stringify({ kind: "action", action: "footballReset", id: attachment.id, ...state });
       } else if (payload.action === "melee" && ["bat", "boxinggloves", "knife"].includes(payload.weapon) && [payload.x, payload.z, payload.dx, payload.dz].every(Number.isFinite)) {
         const directionLength = Math.hypot(payload.dx, payload.dz);
         if (now - (attachment.lastMeleeAt || 0) < 300 || !nearPlayer(payload.x, payload.z, 3) || directionLength < .02 || directionLength > 1.01) return;
