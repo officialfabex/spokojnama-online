@@ -59,6 +59,7 @@ export class GlobalRoom {
     await this.ctx.storage.delete("graffitiMeta");
     await this.ctx.storage.delete("lootState");
     await this.ctx.storage.delete("serverPaused");
+    await this.ctx.storage.delete("planeState");
     await this.ctx.storage.put("roundStartedAt", startedAt);
     const message = JSON.stringify({ kind: "roundReset", startedAt });
     for (const client of this.ctx.getWebSockets()) {
@@ -251,15 +252,13 @@ export class GlobalRoom {
       }
       data = JSON.stringify({ kind: "player", id: payload.id, nick, file, skippyPass, x, y, z, jumping, pogoJump, hp, held, ry, musicOn: payload.musicOn === true });
     } else if (payload.kind === "planeSync") {
-      const attachment = socket.deserializeAttachment() || {};
-      if (!attachment.id) return;
       const trip = Math.floor(Date.now() / 45000);
       let state = await this.ctx.storage.get("planeState");
       if (!state || state.trip !== trip) {
         state = { trip, hp: 100, downed: null };
         await this.ctx.storage.put("planeState", state);
       }
-      try { socket.send(JSON.stringify({ kind: "planeState", ...state })); } catch {}
+      try { socket.send(JSON.stringify({ kind: "planeState", ...state, serverNow: Date.now() })); } catch {}
       return;
     } else if (payload.kind === "chat" && typeof payload.text === "string") {
       const attachment = socket.deserializeAttachment() || {};
@@ -404,7 +403,7 @@ export class GlobalRoom {
       state = { trip, hp, downed };
       await this.ctx.storage.put("planeState", state);
       socket.serializeAttachment({ ...attachment, lastPlaneHitAt: now });
-      data = JSON.stringify({ kind: "planeState", ...state });
+      data = JSON.stringify({ kind: "planeState", ...state, serverNow: now });
     } else if (payload.kind === "hit" && socket.deserializeAttachment()?.id === payload.id && payload.target === payload.id && typeof payload.shooterId === "string" && payload.shooterId !== payload.id) {
       const shooter = this.ctx.getWebSockets().find(client => client !== socket && client.deserializeAttachment()?.id === payload.shooterId);
       const shooterState = shooter?.deserializeAttachment() || {};
