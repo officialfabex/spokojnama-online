@@ -283,7 +283,7 @@ export class GlobalRoom {
           graffitiMeta = null;
         }
         if (!graffitiMeta) graffitiMeta = { bucket, count: 0 };
-        if (graffitiMeta.count < 3000) {
+        {
           const chunkIndex = Math.floor(graffitiMeta.count / 100);
           const chunkKey = "graffiti:" + bucket + ":" + chunkIndex;
           const chunk = await this.ctx.storage.get(chunkKey) || [];
