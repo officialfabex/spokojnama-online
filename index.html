@@ -1312,21 +1312,21 @@ function updateRemoteSkin(remote,nextFile){
 function updateOverheadSprites(){
   const localHeight=characterHeight(file),localBase=player.position.y+.72+localHeight*.5;
   if(localNickSprite){
-    localNickSprite.position.set(player.position.x,localBase+.16,player.position.z);
+    localNickSprite.position.set(player.position.x,localBase+(hasSkippyPass?.42:.16),player.position.z);
     localNickSprite.visible=cameraMode==='third'&&controls.isLocked&&location.hash!=='#admin';
   }
-  if(localPassSprite)localPassSprite.position.set(player.position.x,localBase-.035,player.position.z);
+  if(localPassSprite)localPassSprite.position.set(player.position.x,localBase+.15,player.position.z);
   if(localBubbleSprite){
-    localBubbleSprite.position.set(player.position.x,localBase+.52,player.position.z);
+    localBubbleSprite.position.set(player.position.x,localBase+.82,player.position.z);
     if(performance.now()>localBubbleUntil){clearOverheadSprite(localBubbleSprite);localBubbleSprite=null}
     else localBubbleSprite.visible=cameraMode==='third'&&controls.isLocked&&location.hash!=='#admin';
   }
   for(const remote of remotes.values()){
     const top=(remote.renderY??0)+.72+remote.h*.5;
-    if(remote.nickSprite)remote.nickSprite.position.set(remote.x,top+.16,remote.z);
-    if(remote.passSprite)remote.passSprite.position.set(remote.x,top-.035,remote.z);
+    if(remote.nickSprite)remote.nickSprite.position.set(remote.x,top+(remote.skippyPass?.42:.16),remote.z);
+    if(remote.passSprite)remote.passSprite.position.set(remote.x,top+.15,remote.z);
     if(remote.bubbleSprite){
-      remote.bubbleSprite.position.set(remote.x,top+.52,remote.z);
+      remote.bubbleSprite.position.set(remote.x,top+.82,remote.z);
       if(performance.now()>remote.bubbleUntil){clearOverheadSprite(remote.bubbleSprite);remote.bubbleSprite=null}
     }
   }
