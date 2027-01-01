@@ -217,6 +217,7 @@ const cloudLayer=new THREE.Mesh(new THREE.SphereGeometry(160,32,20),new THREE.Sh
 }));cloudLayer.frustumCulled=false;cloudLayer.renderOrder=-1000;scene.add(cloudLayer);
 camera.rotation.order='YXZ';let cameraYaw=0,cameraPitch=0,skipNextPointerMove=false;
 const controls={
+ pointerSpeed:1,
  get isLocked(){return document.pointerLockElement===renderer.domElement},
  lock(){if(document.pointerLockElement===renderer.domElement)return;try{const result=renderer.domElement.requestPointerLock?.();if(result&&typeof result.catch==='function')result.catch(()=>{})}catch{}},
  unlock(){if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.()}
@@ -227,8 +228,8 @@ document.addEventListener('mousemove',e=>{
  if(skipNextPointerMove){skipNextPointerMove=false;return}
  const dx=Number(e.movementX),dy=Number(e.movementY);
  if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.abs(dx)>200||Math.abs(dy)>200)return;
- cameraYaw-=THREE.MathUtils.clamp(dx,-80,80)*.002;
- cameraPitch=THREE.MathUtils.clamp(cameraPitch-THREE.MathUtils.clamp(dy,-80,80)*.002,-Math.PI/2+.015,Math.PI/2-.015);
+ cameraYaw-=THREE.MathUtils.clamp(dx,-80,80)*.002*controls.pointerSpeed;
+ cameraPitch=THREE.MathUtils.clamp(cameraPitch-THREE.MathUtils.clamp(dy,-80,80)*.002*controls.pointerSpeed,-Math.PI/2+.015,Math.PI/2-.015);
  camera.rotation.set(cameraPitch,cameraYaw,0,'YXZ');
 });
 const player=new THREE.Object3D();player.position.set(0,0,8);scene.add(player);scene.add(camera);const moveForward=new THREE.Vector3(),moveRight=new THREE.Vector3();scene.add(new THREE.HemisphereLight(0xdff4ff,0x55715a,2));const sun=new THREE.DirectionalLight(0xfff1cc,2.1);sun.position.set(-15,35,10);sun.castShadow=!lowEndDevice;sun.shadow.mapSize.set(lowEndDevice?512:1024,lowEndDevice?512:1024);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;sun.shadow.camera.near=.5;sun.shadow.camera.far=150;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;sun.shadow.radius=3;scene.add(sun);
