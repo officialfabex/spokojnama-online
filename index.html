@@ -202,7 +202,7 @@ kbd{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;bac
 <section class="shopPanel" id="shopPanel"><header class="shopHeader"><b>Sklep</b><span id="shopRefresh" title="Nowa oferta za">05:00</span><button type="button" id="shopClose" aria-label="Zamknij sklep">×</button></header><div class="shopCards" id="shopCards"></div><small id="shopMessage"></small></section>
 </div>
 <script type="module">
-import * as THREE from 'three';import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';import {createRobloxPhysics,robloxShapeGeometry} from './assets/roblox-physics.js';
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';import {createRobloxPhysics,robloxShapeGeometry} from './assets/roblox-physics.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x87b9dd);scene.fog=new THREE.Fog(0x87b9dd,70,130);const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,600);camera.position.set(0,1.7,0);const lowEndDevice=(navigator.deviceMemory||4)<=4||(navigator.hardwareConcurrency||4)<=4;const renderPixelRatio=lowEndDevice?1:Math.min(devicePixelRatio||1,1.5);const renderer=new THREE.WebGLRenderer({antialias:!lowEndDevice,powerPreference:"high-performance"}); renderer.setPixelRatio(renderPixelRatio);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=!lowEndDevice;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.querySelector('#game').append(renderer.domElement);
 // Soft volumetric cloud layer: ray-marched density inside a high-altitude cloud slab.
 const cloudLayer=new THREE.Mesh(new THREE.SphereGeometry(160,32,20),new THREE.ShaderMaterial({
@@ -570,6 +570,20 @@ function buildItemModel(type){
 }
 const itemModelCache=new Map();
 function itemModel(type){let base=itemModelCache.get(type);if(!base){base=buildItemModel(type);itemModelCache.set(type,base)}return base.clone(true)}
+let miwoshToyModelReady=false;
+new GLTFLoader().load('assets/Super%20Zabawka.glb',gltf=>{
+  const model=gltf.scene.clone(true);model.updateMatrixWorld(true);
+  const initialBounds=new THREE.Box3().setFromObject(model),initialSize=initialBounds.getSize(new THREE.Vector3());
+  const maxDimension=Math.max(initialSize.x,initialSize.y,initialSize.z);
+  if(maxDimension>0)model.scale.multiplyScalar(.9/maxDimension);
+  model.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(model);
+  model.position.sub(bounds.getCenter(new THREE.Vector3()));
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
+  model.updateMatrixWorld(true);
+  itemModelCache.set('miwosh_toy',model);miwoshToyModelReady=true;
+  refreshLoadedMiwoshToy();
+},undefined,error=>console.error('Nie udało się załadować modelu Super Zabawki:',error));
 // Lokalny model w pierwszej osobie jest przypięty do kamery (stałe miejsce na ekranie).
 // Osobny uchwyt świata pokazuje ten sam przedmiot na postaci w widoku trzeciej osoby.
 const heldItemRoot=new THREE.Group();
@@ -1460,7 +1474,6 @@ itemPreviewRenderer.setClearColor(0x000000,0);
 const itemImageCache=new Map();
 function itemImage(type){
   let url=itemImageCache.get(type);if(url)return url;
-  if(type==='miwosh_toy'){url='data:image/svg+xml;charset=utf-8,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Crect x="8" y="8" width="48" height="48" rx="5" fill="%239b75e8" stroke="%23eadcff" stroke-width="4"/%3E%3C/svg%3E';itemImageCache.set(type,url);return url;}
   const dim=['burger','fries','icecream','pizza','sandwich','skippy'].includes(type)?.48:['spray','boombox'].includes(type)?1:['glock','rifle','bomb'].includes(type)?.75:.5;
   itemPreviewScene.children.filter(o=>o.isLight).forEach(o=>{o.intensity=(o.userData.base??=o.intensity)*dim});
   const model=itemModel(type);model.rotation.y=type==='glock'||type==='rifle'||type==='knife'?1.25:type==='lawnmower'?2.35:type==='hammer'||type==='pogo'||type==='boxinggloves'?.3:type==='boombox'?3.65:.62;model.updateMatrixWorld(true);
@@ -1474,6 +1487,21 @@ function itemImage(type){
 function renderItemPreviews(){
   for(const icon of document.querySelectorAll('.itemViewport[data-item]'))
     if(!icon.firstChild){const img=new Image();img.alt='';img.src=itemImage(icon.dataset.item);icon.append(img)}
+}
+function refreshLoadedMiwoshToy(){
+  if(!miwoshToyModelReady)return;
+  itemImageCache.delete('miwosh_toy');
+  if(inventory[selectedSlot]==='miwosh_toy'){heldItemType='';updateHeldItem()}
+  for(const remote of remotes.values()){
+    if(remote.heldType!=='miwosh_toy'||!remote.holder)continue;
+    if(remote.heldModel){remote.holder.remove(remote.heldModel);clearItemGroup(remote.heldModel)}
+    remote.heldModel=itemModel('miwosh_toy');
+    remote.heldModel.scale.setScalar(.52);centerHeldModel(remote.heldModel);
+    remote.heldModel.position.set(.31,remote.h===.82?.55:.96,-.48);
+    remote.holder.add(remote.heldModel);
+  }
+  for(const icon of document.querySelectorAll('.itemViewport[data-item="miwosh_toy"]'))icon.replaceChildren();
+  renderItemPreviews();
 }
 let inventoryRenderSignature='';
 drawInventory=function(){inventory=inventory.filter(Boolean).slice(0,5);selectedSlot=Math.max(0,Math.min(4,Number.isInteger(selectedSlot)?selectedSlot:0));const root=document.querySelector('#inventory');if(root.children.length!==5){root.replaceChildren();for(let i=0;i<5;i++){const b=document.createElement('button');b.innerHTML=`<small>${i+1}</small><span class="itemIcon"></span>`;b.onclick=()=>{selectedSlot=i;drawInventory()};root.append(b)}}const signature=inventory.join('|');for(let i=0;i<5;i++){const item=inventory[i]||'',b=root.children[i];b.className='slot'+(i===selectedSlot?' active':'');b.setAttribute('aria-label',item?itemNames[item]:'Pusty slot');b.title=item?(item==='boombox'?'Boombox · LPM: muzyka ON/OFF':itemNames[item]):'Pusty slot';if(b.dataset.item!==item){b.dataset.item=item;b.querySelector('.itemIcon').innerHTML=item?`<span class="itemViewport" data-item="${item}"></span>`:'<span class="emptyIcon"></span>'}}updateSprayHud();updateAmmoHud();updateWallHud();updateHeldItem();if(signature!==inventoryRenderSignature){inventoryRenderSignature=signature;renderItemPreviews()}};drawInventory();document.addEventListener('wheel',e=>{if(miwoshBounceActive||location.hash==='#admin'||document.querySelector('#start').style.display!=='none'||(!controls.isLocked&&!document.querySelector('#shopPanel').classList.contains('show')))return;if(e.target.closest?.('.shopPanel, .chat, #containerLoot'))return;e.preventDefault();selectedSlot=(selectedSlot+(e.deltaY>0?1:4))%5;drawInventory()},{passive:false});const chatInput=document.querySelector('#chatInput'),chatPanel=document.querySelector('#chat');addEventListener('keydown',e=>{if(e.code==='KeyT'&&controls.isLocked&&e.target!==chatInput){e.preventDefault();controls.unlock();chatInput.classList.add('open');chatInput.focus()}});addEventListener('pointerdown',e=>{if(chatInput.classList.contains('open')&&!chatPanel.contains(e.target)){chatInput.classList.remove('open');chatInput.blur()}});mapPromise=loadMap().catch(e=>{console.error(e);status.textContent='Nie udało się wczytać mapy.';return null});
