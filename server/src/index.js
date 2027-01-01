@@ -250,6 +250,17 @@ export class GlobalRoom {
         try { socket.send(JSON.stringify({ kind: "passState", skippyPass, file })); } catch {}
       }
       data = JSON.stringify({ kind: "player", id: payload.id, nick, file, skippyPass, x, y, z, jumping, pogoJump, hp, held, ry, musicOn: payload.musicOn === true });
+    } else if (payload.kind === "planeSync") {
+      const attachment = socket.deserializeAttachment() || {};
+      if (!attachment.id) return;
+      const trip = Math.floor(Date.now() / 45000);
+      let state = await this.ctx.storage.get("planeState");
+      if (!state || state.trip !== trip) {
+        state = { trip, hp: 100, downed: null };
+        await this.ctx.storage.put("planeState", state);
+      }
+      try { socket.send(JSON.stringify({ kind: "planeState", ...state })); } catch {}
+      return;
     } else if (payload.kind === "chat" && typeof payload.text === "string") {
       const attachment = socket.deserializeAttachment() || {};
       if (!attachment.id) return;
@@ -365,6 +376,35 @@ export class GlobalRoom {
         socket.serializeAttachment({ ...attachment, lastWallHitAt: now });
         data = JSON.stringify({ kind: "action", action: "wallDamage", wallId: wall.id, hp: wall.hp, destroyed: wall.hp <= 0, removedGraffiti });
       } else return;
+    } else if (payload.kind === "plane" && payload.action === "damage") {
+      const attachment = socket.deserializeAttachment() || {};
+      const now = Date.now(), trip = Math.floor(now / 45000);
+      const expectedDamage = attachment.held === "rifle" ? 7 : attachment.held === "glock" ? 20 : 0;
+      const cooldown = attachment.held === "rifle" ? 90 : 320;
+      if (!attachment.id || payload.trip !== trip || !expectedDamage || payload.damage !== expectedDamage ||
+          now - (attachment.lastPositionAt || 0) > 1000 || now - (attachment.lastPlaneHitAt || 0) < cooldown ||
+          ![payload.x, payload.y, payload.z, payload.ix, payload.iz].every(Number.isFinite) ||
+          payload.y < 20 || payload.y > 50 ||
+          Math.abs(payload.x) > 2000 || Math.abs(payload.z) > 2000 ||
+          Math.abs(payload.ix) > 2000 || Math.abs(payload.iz) > 2000 ||
+          Math.hypot(payload.x - (attachment.x || 0), payload.z - (attachment.z || 0)) > 350) return;
+      let state = await this.ctx.storage.get("planeState");
+      if (!state || state.trip !== trip) state = { trip, hp: 100, downed: null };
+      if (state.downed || state.hp <= 0) return;
+      const hp = Math.max(0, state.hp - expectedDamage);
+      const downed = hp === 0 ? {
+        trip,
+        x: Math.round(payload.x * 10) / 10,
+        y: Math.round(payload.y * 10) / 10,
+        z: Math.round(payload.z * 10) / 10,
+        ix: Math.round(payload.ix * 10) / 10,
+        iz: Math.round(payload.iz * 10) / 10,
+        at: now
+      } : null;
+      state = { trip, hp, downed };
+      await this.ctx.storage.put("planeState", state);
+      socket.serializeAttachment({ ...attachment, lastPlaneHitAt: now });
+      data = JSON.stringify({ kind: "planeState", ...state });
     } else if (payload.kind === "hit" && socket.deserializeAttachment()?.id === payload.id && payload.target === payload.id && typeof payload.shooterId === "string" && payload.shooterId !== payload.id) {
       const shooter = this.ctx.getWebSockets().find(client => client !== socket && client.deserializeAttachment()?.id === payload.shooterId);
       const shooterState = shooter?.deserializeAttachment() || {};
