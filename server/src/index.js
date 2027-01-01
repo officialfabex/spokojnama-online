@@ -256,12 +256,13 @@ export class GlobalRoom {
       const jumping = payload.jumping === true;
       const pogoJump = payload.pogoJump === true && held === "pogo" && jumping;
       const eating = payload.eating === true;
+      const miwoshBounce = payload.miwoshBounce === true && held === "miwosh_toy";
       const ry = Number.isFinite(payload.ry) ? Math.atan2(Math.sin(payload.ry), Math.cos(payload.ry)) : 0;
-      socket.serializeAttachment({ ...old, id: payload.id, nick, file, skippyPass, x, y, z, jumping, pogoJump, eating, hp, held, musicOn: payload.musicOn === true, lastPositionAt: Date.now(), joinedAt: old.joinedAt || Date.now() });
+      socket.serializeAttachment({ ...old, id: payload.id, nick, file, skippyPass, x, y, z, jumping, pogoJump, eating, miwoshBounce, hp, held, musicOn: payload.musicOn === true, lastPositionAt: Date.now(), joinedAt: old.joinedAt || Date.now() });
       if (!old.id || old.skippyPass !== skippyPass || old.file !== file) {
         try { socket.send(JSON.stringify({ kind: "passState", skippyPass, file })); } catch {}
       }
-      data = JSON.stringify({ kind: "player", id: payload.id, nick, file, skippyPass, x, y, z, jumping, pogoJump, eating, hp, held, ry, musicOn: payload.musicOn === true });
+      data = JSON.stringify({ kind: "player", id: payload.id, nick, file, skippyPass, x, y, z, jumping, pogoJump, eating, miwoshBounce, hp, held, ry, musicOn: payload.musicOn === true });
     } else if (payload.kind === "planeSync") {
       const trip = Math.floor(Date.now() / 45000);
       let state = await this.ctx.storage.get("planeState");
