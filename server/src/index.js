@@ -11,6 +11,12 @@ export class GlobalRoom {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/api/admin" && request.headers.get("Upgrade") !== "websocket") return this.adminRequest(request);
+    if (url.pathname === "/api/pass" && request.headers.get("Upgrade") !== "websocket") {
+      const ip = request.headers.get("X-Game-Client-IP") || request.headers.get("CF-Connecting-IP") || "";
+      const hash = await this.ipHash(ip);
+      const skippyPass = Boolean(hash && await this.ctx.storage.get("skippyPass:" + hash));
+      return Response.json({ skippyPass });
+    }
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Spokojnama global server online", { status: 200 });
     // Shutdown now means "restart the round". Clear any legacy pause flag so it cannot lock the game permanently.
     if (await this.ctx.storage.get("serverPaused")) await this.ctx.storage.delete("serverPaused");
@@ -67,13 +73,41 @@ export class GlobalRoom {
     if (request.method === "GET") {
       const players = this.ctx.getWebSockets().map(ws => {
         const a = ws.deserializeAttachment() || {};
-        return { id: a.id || "", nick: a.nick || "Gracz", joinedAt: a.joinedAt || 0 };
+        return { id: a.id || "", nick: a.nick || "Gracz", joinedAt: a.joinedAt || 0, skippyPass: a.skippyPass === true };
       }).filter(p => p.id);
       const bans = (await this.ctx.storage.get("ipBans") || []).map(({ id, nick, createdAt }) => ({ id, nick, createdAt }));
       return Response.json({ players, bans, paused: Boolean(await this.ctx.storage.get("serverPaused")) });
     }
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
     let body; try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
+    if (body.action === "skippyPass") {
+      const target = this.ctx.getWebSockets().find(ws => ws.deserializeAttachment()?.id === body.playerId);
+      if (!target) return Response.json({ error: "Player not found" }, { status: 404 });
+      const attachment = target.deserializeAttachment() || {};
+      if (!attachment.ipHash) return Response.json({ error: "Nie udało się ustalić skrótu IP tego gracza." }, { status: 409 });
+      const enabled = body.enabled === true;
+      const key = "skippyPass:" + attachment.ipHash;
+      if (enabled) {
+        await this.ctx.storage.put(key, { nick: String(attachment.nick || "Gracz").slice(0, 20), grantedAt: Date.now() });
+      } else {
+        await this.ctx.storage.delete(key);
+      }
+      const premiumFiles = ["jax_spokojnama", "realistyczny_burger", "realistyczny_chase", "realistyczny_jeremiasz", "realistyczny_wiesniak"];
+      const affected = [];
+      for (const ws of this.ctx.getWebSockets()) {
+        const current = ws.deserializeAttachment() || {};
+        if (current.ipHash !== attachment.ipHash || !current.id) continue;
+        const file = !enabled && premiumFiles.includes(current.file) ? "jeremiasz" : (current.file || "jeremiasz");
+        ws.serializeAttachment({ ...current, skippyPass: enabled, file });
+        affected.push({ id: current.id, file });
+      }
+      for (const client of this.ctx.getWebSockets()) {
+        for (const player of affected) {
+          try { client.send(JSON.stringify({ kind: "passState", id: player.id, skippyPass: enabled, file: player.file })); } catch {}
+        }
+      }
+      return Response.json({ ok: true, skippyPass: enabled, updated: affected.length });
+    }
     if (body.action === "kick" || body.action === "ban") {
       const target = this.ctx.getWebSockets().find(ws => ws.deserializeAttachment()?.id === body.playerId);
       if (!target) return Response.json({ error: "Player not found" }, { status: 404 });
@@ -197,7 +231,11 @@ export class GlobalRoom {
       if (!old.id && this.ctx.getWebSockets().some(client => client !== socket && client.deserializeAttachment()?.id === payload.id)) return;
       if (![payload.x, payload.z, payload.hp].every(Number.isFinite) || (payload.y !== undefined && !Number.isFinite(payload.y))) return;
       const nick = String(payload.nick || old.nick || "Gracz").replace(/[<>]/g, "").trim().slice(0, 20) || "Gracz";
-      const file = ["jeremiasz", "burger", "chase", "wiesniak"].includes(payload.file) ? payload.file : "jeremiasz";
+      const premiumFiles = ["jax_spokojnama", "realistyczny_burger", "realistyczny_chase", "realistyczny_jeremiasz", "realistyczny_wiesniak"];
+      const basicFiles = ["jeremiasz", "burger", "chase", "wiesniak"];
+      const skippyPass = typeof old.skippyPass === "boolean" ? old.skippyPass : Boolean(old.ipHash && await this.ctx.storage.get("skippyPass:" + old.ipHash));
+      const requestedFile = typeof payload.file === "string" ? payload.file : "jeremiasz";
+      const file = basicFiles.includes(requestedFile) || (skippyPass && premiumFiles.includes(requestedFile)) ? requestedFile : "jeremiasz";
       const heldItems = ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "boombox"];
       const held = typeof payload.held === "string" && heldItems.includes(payload.held) ? payload.held : "";
       const x = Math.max(-500, Math.min(500, payload.x));
@@ -207,8 +245,11 @@ export class GlobalRoom {
       const jumping = payload.jumping === true;
       const pogoJump = payload.pogoJump === true && held === "pogo" && jumping;
       const ry = Number.isFinite(payload.ry) ? Math.atan2(Math.sin(payload.ry), Math.cos(payload.ry)) : 0;
-      socket.serializeAttachment({ ...old, id: payload.id, nick, x, y, z, jumping, pogoJump, hp, held, musicOn: payload.musicOn === true, lastPositionAt: Date.now(), joinedAt: old.joinedAt || Date.now() });
-      data = JSON.stringify({ kind: "player", id: payload.id, nick, file, x, y, z, jumping, pogoJump, hp, held, ry, musicOn: payload.musicOn === true });
+      socket.serializeAttachment({ ...old, id: payload.id, nick, file, skippyPass, x, y, z, jumping, pogoJump, hp, held, musicOn: payload.musicOn === true, lastPositionAt: Date.now(), joinedAt: old.joinedAt || Date.now() });
+      if (!old.id || old.skippyPass !== skippyPass || old.file !== file) {
+        try { socket.send(JSON.stringify({ kind: "passState", skippyPass, file })); } catch {}
+      }
+      data = JSON.stringify({ kind: "player", id: payload.id, nick, file, skippyPass, x, y, z, jumping, pogoJump, hp, held, ry, musicOn: payload.musicOn === true });
     } else if (payload.kind === "chat" && typeof payload.text === "string") {
       const attachment = socket.deserializeAttachment() || {};
       if (!attachment.id) return;
