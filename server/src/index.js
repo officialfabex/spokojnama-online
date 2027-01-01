@@ -52,7 +52,7 @@ export class GlobalRoom {
   }
 
   async resetRound(startedAt = Date.now()) {
-    for (const prefix of ["worldDrop:", "graffiti:", "worldWall:"]) {
+    for (const prefix of ["worldDrop:", "graffiti:", "worldWall:", "mapBlast:", "pendingBomb:"]) {
       const entries = await this.ctx.storage.list({ prefix });
       for (const key of entries.keys()) await this.ctx.storage.delete(key);
     }
@@ -161,6 +161,11 @@ export class GlobalRoom {
       } else {
         try { socket.send(JSON.stringify({ kind: "roundState", startedAt })); } catch {}
       }
+      return;
+    } else if (payload.kind === "mapBlastSync" && socket.deserializeAttachment()?.id === payload.id) {
+      const stored = await this.ctx.storage.list({ prefix: "mapBlast:" });
+      const items = Array.from(stored.values()).filter(blast => blast && Number.isFinite(blast.x) && Number.isFinite(blast.z));
+      try { socket.send(JSON.stringify({ kind: "mapBlastState", items })); } catch {}
       return;
     } else if (payload.kind === "dropSync" && socket.deserializeAttachment()?.id === payload.id) {
       const now = Date.now();
@@ -310,10 +315,11 @@ export class GlobalRoom {
         if (now - (lastAt || 0) < (rifle ? 100 : 300) || !nearPlayer(payload.x, payload.z, 3) || directionLength < .02 || directionLength > 1.01) return;
         socket.serializeAttachment({ ...attachment, ...(rifle ? { lastRifleShotAt: now } : { lastShotAt: now }) });
         data = JSON.stringify({ kind: "action", action: payload.action, id: attachment.id, x: payload.x, z: payload.z, dx: payload.dx, dz: payload.dz });
-      } else if (payload.action === "bomb" && [payload.x, payload.z].every(Number.isFinite)) {
-        if (now - (attachment.lastBombAt || 0) < 500 || !nearPlayer(payload.x, payload.z, 3)) return;
+      } else if (payload.action === "bomb" && typeof payload.bombId === "string" && payload.bombId.length <= 64 && [payload.x, payload.z].every(Number.isFinite)) {
+        if (attachment.held !== "bomb" || now - (attachment.lastBombAt || 0) < 500 || !nearPlayer(payload.x, payload.z, 3) || await this.ctx.storage.get("pendingBomb:" + payload.bombId)) return;
+        await this.ctx.storage.put("pendingBomb:" + payload.bombId, { owner: attachment.id, x: payload.x, z: payload.z, createdAt: now });
         socket.serializeAttachment({ ...attachment, lastBombAt: now });
-        data = JSON.stringify({ kind: "action", action: "bomb", id: attachment.id, x: payload.x, z: payload.z });
+        data = JSON.stringify({ kind: "action", action: "bomb", id: attachment.id, bombId: payload.bombId, x: payload.x, z: payload.z });
       } else if (payload.action === "spray" && [payload.x, payload.y, payload.z, payload.nx, payload.ny, payload.nz].every(Number.isFinite) && Number.isInteger(payload.color) && payload.color >= 1 && payload.color <= 10 && Number.isInteger(payload.size ?? 1) && (payload.size ?? 1) >= 1 && (payload.size ?? 1) <= 9) {
         if (now - (attachment.lastSprayAt || 0) < 18 || !nearPlayer(payload.x, payload.z, 19.5)) return;
         let wallId = null;
@@ -354,19 +360,19 @@ export class GlobalRoom {
         if (now - (attachment.lastMeleeAt || 0) < 300 || !nearPlayer(payload.x, payload.z, 3) || directionLength < .02 || directionLength > 1.01) return;
         socket.serializeAttachment({ ...attachment, lastMeleeAt: now });
         data = JSON.stringify({ kind: "action", action: "meleeFx", id: attachment.id, weapon: payload.weapon });
-      } else if (payload.action === "buildWall" && typeof payload.wallId === "string" && payload.wallId.length <= 64 && ["plain", "window", "door"].includes(payload.type) && [payload.x, payload.y, payload.z, payload.yaw].every(Number.isFinite)) {
-        if (now - (attachment.lastWallBuildAt || 0) < 10000 || !nearPlayer(payload.x, payload.z, 5.2) || Math.abs(payload.y) > 100) return;
+      } else if (payload.action === "buildWall" && attachment.held === "hammer" && typeof payload.wallId === "string" && payload.wallId.length <= 64 && ["plain", "window", "door", "stairs", "floor", "ceiling"].includes(payload.type) && [payload.x, payload.y, payload.z, payload.yaw].every(Number.isFinite)) {
+        if (now - (attachment.lastWallBuildAt || 0) < 5000 || !nearPlayer(payload.x, payload.z, 5.2) || Math.abs(payload.y) > 100) return;
         const wallKey = "worldWall:" + payload.wallId;
         if (await this.ctx.storage.get(wallKey)) return;
         const wall = { id: payload.wallId, type: payload.type, x: payload.x, y: payload.y, z: payload.z, yaw: Math.atan2(Math.sin(payload.yaw), Math.cos(payload.yaw)), hp: 100, owner: attachment.id, createdAt: now };
         await this.ctx.storage.put(wallKey, wall);
         socket.serializeAttachment({ ...attachment, lastWallBuildAt: now });
         data = JSON.stringify({ kind: "action", action: "buildWall", ...wall });
-      } else if (payload.action === "wallDamage" && typeof payload.wallId === "string" && ["glock", "rifle", "boxinggloves", "knife"].includes(payload.weapon)) {
-        if (now - (attachment.lastWallHitAt || 0) < 110) return;
+      } else if (payload.action === "wallDamage" && typeof payload.wallId === "string" && ["bat", "glock", "rifle", "boxinggloves", "knife"].includes(payload.weapon)) {
+        if (attachment.held !== payload.weapon || now - (attachment.lastWallHitAt || 0) < 90) return;
         const wallKey = "worldWall:" + payload.wallId, wall = await this.ctx.storage.get(wallKey);
         if (!wall || !nearPlayer(wall.x, wall.z, 6.2)) return;
-        const damage = { glock: 20, rifle: 3, boxinggloves: 40, knife: 20 }[payload.weapon];
+        const damage = { bat: 20, glock: 20, rifle: 8, boxinggloves: 10, knife: 15 }[payload.weapon];
         wall.hp = Math.max(0, (Number(wall.hp) || 100) - damage);
         let removedGraffiti = 0;
         if (wall.hp <= 0) {
@@ -374,7 +380,25 @@ export class GlobalRoom {
           removedGraffiti = await this.removeWallGraffiti(wall.id, Math.floor(now / 1800000));
         } else await this.ctx.storage.put(wallKey, wall);
         socket.serializeAttachment({ ...attachment, lastWallHitAt: now });
-        data = JSON.stringify({ kind: "action", action: "wallDamage", wallId: wall.id, hp: wall.hp, destroyed: wall.hp <= 0, removedGraffiti });
+        data = JSON.stringify({ kind: "action", action: "wallDamage", wallId: wall.id, hp: wall.hp, damage, destroyed: wall.hp <= 0, removedGraffiti });
+      } else if (payload.action === "bombWalls" && typeof payload.bombId === "string" && payload.bombId.length <= 64) {
+        const bombKey = "pendingBomb:" + payload.bombId, bomb = await this.ctx.storage.get(bombKey);
+        if (!bomb || bomb.owner !== attachment.id || now - bomb.createdAt < 1500 || now - bomb.createdAt > 15000 || await this.ctx.storage.get("mapBlast:" + payload.bombId)) return;
+        await this.ctx.storage.delete(bombKey);
+        const blast = { id: payload.bombId, x: bomb.x, z: bomb.z, createdAt: now };
+        await this.ctx.storage.put("mapBlast:" + payload.bombId, blast);
+        const storedWalls = await this.ctx.storage.list({ prefix: "worldWall:" }), updates = [];
+        for (const [key, wall] of storedWalls) {
+          if (!wall || Math.hypot(wall.x - bomb.x, wall.z - bomb.z) >= 5.5) continue;
+          wall.hp = Math.max(0, (Number(wall.hp) || 100) - 80);
+          let removedGraffiti = 0;
+          if (wall.hp <= 0) {
+            await this.ctx.storage.delete(key);
+            removedGraffiti = await this.removeWallGraffiti(wall.id, Math.floor(now / 1800000));
+          } else await this.ctx.storage.put(key, wall);
+          updates.push({ wallId: wall.id, hp: wall.hp, damage: 80, destroyed: wall.hp <= 0, removedGraffiti });
+        }
+        data = JSON.stringify({ kind: "action", action: "bombWalls", bombId: payload.bombId, x: bomb.x, z: bomb.z, updates });
       } else return;
     } else if (payload.kind === "plane" && payload.action === "damage") {
       const attachment = socket.deserializeAttachment() || {};
