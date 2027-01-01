@@ -1472,8 +1472,10 @@ function renderShop(){
  if(bucket!==shopBucket){
   let seed=bucket+719;
   const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
-  const safeChoices=['sandwich','burger','fries','icecream','pizza','skippy','bottle','boombox'].filter(item=>Number.isFinite(shopPrices[item])&&!!itemNames[item]);
-  shopOffers=[];while(shopOffers.length<Math.min(6,safeChoices.length)){const item=safeChoices[Math.floor(rnd()*safeChoices.length)];if(!shopOffers.includes(item))shopOffers.push(item)}
+  const safeChoices=Object.keys(shopPrices).filter(item=>Number.isFinite(shopPrices[item])&&!!itemNames[item]);
+  // Tasowanie całego katalogu: każda oferta ma sześć różnych produktów.
+  for(let i=safeChoices.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[safeChoices[i],safeChoices[j]]=[safeChoices[j],safeChoices[i]]}
+  shopOffers=safeChoices.slice(0,6)
   shopBucket=bucket;
  }
  const full=inventory.length>=5;
