@@ -8,6 +8,19 @@ export class GlobalRoom {
     return Array.from(new Uint8Array(sig)).map(x => x.toString(16).padStart(2, "0")).join("");
   }
 
+  maskIp(ip) {
+    const value = String(ip || "").trim();
+    const ipv4 = value.replace(/^::ffff:/i, "").split(".");
+    if (ipv4.length === 4 && ipv4.every(part => /^\\d{1,3}$/.test(part) && Number(part) <= 255)) {
+      return `${ipv4[0]}.${ipv4[1]}.***.***`;
+    }
+    if (value.includes(":")) {
+      const groups = value.split(":").filter(Boolean);
+      return groups.length ? `${groups.slice(0, 2).join(":")}:…` : "IPv6:…";
+    }
+    return "";
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/api/admin" && request.headers.get("Upgrade") !== "websocket") return this.adminRequest(request);
@@ -27,7 +40,7 @@ export class GlobalRoom {
       if (bans.some(b => b.hash === hash)) return new Response("Access denied", { status: 403 });
     }
     const pair = new WebSocketPair(), client = pair[0], server = pair[1];
-    server.serializeAttachment({ ipHash: hash });
+    server.serializeAttachment({ ipHash: hash, ipMasked: this.maskIp(ip) });
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -75,9 +88,9 @@ export class GlobalRoom {
     if (request.method === "GET") {
       const players = this.ctx.getWebSockets().map(ws => {
         const a = ws.deserializeAttachment() || {};
-        return { id: a.id || "", nick: a.nick || "Gracz", joinedAt: a.joinedAt || 0, skippyPass: a.skippyPass === true };
+        return { id: a.id || "", nick: a.nick || "Gracz", joinedAt: a.joinedAt || 0, skippyPass: a.skippyPass === true, ipMasked: a.ipMasked || "" };
       }).filter(p => p.id);
-      const bans = (await this.ctx.storage.get("ipBans") || []).map(({ id, nick, createdAt }) => ({ id, nick, createdAt }));
+      const bans = (await this.ctx.storage.get("ipBans") || []).map(b => ({ id: b.id, nick: b.nick, createdAt: b.createdAt, ipMasked: b.ipMasked || "" }));
       return Response.json({ players, bans, paused: Boolean(await this.ctx.storage.get("serverPaused")) });
     }
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
@@ -117,7 +130,7 @@ export class GlobalRoom {
       if (body.action === "ban") {
         if (!a.ipHash) return Response.json({ error: "Nie udało się ustalić IP tego połączenia. Gracz nie został zbanowany." }, { status: 409 });
         const bans = await this.ctx.storage.get("ipBans") || [];
-        if (!bans.some(b => b.hash === a.ipHash)) bans.push({ id: crypto.randomUUID(), hash: a.ipHash, nick: String(a.nick || "Gracz").slice(0, 20), createdAt: Date.now() });
+        if (!bans.some(b => b.hash === a.ipHash)) bans.push({ id: crypto.randomUUID(), hash: a.ipHash, ipMasked: a.ipMasked || "", nick: String(a.nick || "Gracz").slice(0, 20), createdAt: Date.now() });
         await this.ctx.storage.put("ipBans", bans);
         const sameIpSockets = this.ctx.getWebSockets().filter(ws => ws.deserializeAttachment()?.ipHash === a.ipHash);
         for (const ws of sameIpSockets) {
