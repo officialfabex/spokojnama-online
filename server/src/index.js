@@ -492,7 +492,7 @@ export class GlobalRoom {
         const melee = payload.action === "melee";
         const range = melee ? ({ bat: 3.35, boxinggloves: 2.85, knife: 2.5 }[payload.weapon] || 2.5) : 28;
         const sideLimit = melee ? 1.25 : .9;
-        const damage = melee ? ({ bat: 25, boxinggloves: 40, knife: 20 }[payload.weapon] || 20) : (payload.action === "rifleShot" ? 3 : 20);
+        const damage = melee ? ({ bat: 25, boxinggloves: 40, knife: 20 }[payload.weapon] || 20) : (payload.action === "rifleShot" ? 10 : 20);
         const push = melee ? ({ bat: 9, boxinggloves: 16, knife: 6 }[payload.weapon] || 6) : 0;
         for (const target of this.ctx.getWebSockets()) {
           if (target === socket) continue;
