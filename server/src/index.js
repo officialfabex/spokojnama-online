@@ -94,7 +94,7 @@ export class GlobalRoom {
       } else {
         await this.ctx.storage.delete(key);
       }
-      const premiumFiles = ["jax_spokojnama", "realistyczny_burger", "realistyczny_chase", "realistyczny_jeremiasz", "realistyczny_wiesniak"];
+      const premiumFiles = ["jax_spokojnama", "realistyczny_burger", "realistyczny_chase", "realistyczny_jeremiasz", "realistyczny_wiesniak", "miwosh", "piesel", "jeszyk", "chomik_precel", "gami_ber", "bandera", "kasane_teto", "kasane_lysy"];
       const affected = [];
       for (const ws of this.ctx.getWebSockets()) {
         const current = ws.deserializeAttachment() || {};
@@ -242,12 +242,12 @@ export class GlobalRoom {
       if (!old.id && this.ctx.getWebSockets().some(client => client !== socket && client.deserializeAttachment()?.id === payload.id)) return;
       if (![payload.x, payload.z, payload.hp].every(Number.isFinite) || (payload.y !== undefined && !Number.isFinite(payload.y))) return;
       const nick = String(payload.nick || old.nick || "Gracz").replace(/[<>]/g, "").trim().slice(0, 20) || "Gracz";
-      const premiumFiles = ["jax_spokojnama", "realistyczny_burger", "realistyczny_chase", "realistyczny_jeremiasz", "realistyczny_wiesniak"];
+      const premiumFiles = ["jax_spokojnama", "realistyczny_burger", "realistyczny_chase", "realistyczny_jeremiasz", "realistyczny_wiesniak", "miwosh", "piesel", "jeszyk", "chomik_precel", "gami_ber", "bandera", "kasane_teto", "kasane_lysy"];
       const basicFiles = ["jeremiasz", "burger", "chase", "wiesniak"];
       const skippyPass = typeof old.skippyPass === "boolean" ? old.skippyPass : Boolean(old.ipHash && await this.ctx.storage.get("skippyPass:" + old.ipHash));
       const requestedFile = typeof payload.file === "string" ? payload.file : "jeremiasz";
       const file = basicFiles.includes(requestedFile) || (skippyPass && premiumFiles.includes(requestedFile)) ? requestedFile : "jeremiasz";
-      const heldItems = ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "bottle_green", "bottle_blue", "bottle_amber", "bottle_clear", "bottle_purple", "boombox"];
+      const heldItems = ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "miwosh_toy", "bottle", "bottle_green", "bottle_blue", "bottle_amber", "bottle_clear", "bottle_purple", "boombox"];
       const held = typeof payload.held === "string" && heldItems.includes(payload.held) ? payload.held : "";
       const x = Math.max(-500, Math.min(500, payload.x));
       const z = Math.max(-500, Math.min(500, payload.z));
