@@ -640,7 +640,7 @@ function updateSprayHud(){const h=document.querySelector('#sprayHud'),c=sprayCol
 document.querySelectorAll('.chars button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chars button').forEach(x=>x.classList.toggle('selected',x===b));file=b.dataset.file;document.querySelector('#charPreview').src='assets/characters/'+file+'.png';updateLocalAvatar()});
 function resetLocalRound(startedAt){
  roundStartedAt=Number.isFinite(startedAt)?startedAt:Date.now();
- clearGraffitiBatches();graffitiMarks.length=0;clearBuiltWalls();clearCrash();primaryHeld=false;sprayHeld=false;knockbackVX=0;knockbackVZ=0
+ clearGraffitiBatches();graffitiMarks.length=0;clearBuiltWalls();resetMapDestruction();clearCrash();primaryHeld=false;sprayHeld=false;knockbackVX=0;knockbackVZ=0
  for(const pickup of itemPickups.splice(0)){scene.remove(pickup.mesh);clearItemGroup(pickup.mesh)}
  pickupHighlight.visible=false;
  takenContainers.clear();containerTakenUntil.clear();containerWindow=-1;pendingLoot=null;openContainer=null;
@@ -1112,12 +1112,15 @@ function batPose(root,k,first){
  const size=first?1:.6;root.position.x+=v(4)*size;root.position.y+=v(5)*size;root.position.z+=v(6)*size;
 }
 // samolot: trasa zależy od zegara, więc wszyscy widzą go w tym samym miejscu
-const FLIGHT=45000,WRECK=300000,FADE=40000,puffs=[];
+const FLIGHT=45000,WRECK=300000,FADE=40000,puffs=[],temporaryFires=[],TEMP_FIRE_LIFETIME=60000,TEMP_FIRE_FADE=12000,tempFireGeometry=new THREE.ConeGeometry(.32,.95,7);tempFireGeometry.translate(0,.475,0);
 let planeTrip=0,planeHp=100,downed=null,wrecks=[],smokeClock=0,fireClock=0,quake=0,skyMix=0;
 const blueSky=new THREE.Color(0x87b9dd),orangeSky=new THREE.Color(0xd9904f),whiteCloud=new THREE.Color(.91,.95,1),smokyCloud=new THREE.Color(.75,.5,.36);
 const puffImage=document.createElement('canvas');puffImage.width=puffImage.height=64;
 {const c=puffImage.getContext('2d'),g=c.createRadialGradient(32,32,2,32,32,31);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,64,64)}
 const puffTexture=new THREE.CanvasTexture(puffImage);
+function spawnTemporaryFire(x,z){const group=new THREE.Group(),flames=[],colors=[0xff3d12,0xff7218,0xffb52b,0xffe05a];for(let i=0;i<10;i++){const base=.55+Math.random()*.75,mat=new THREE.MeshBasicMaterial({color:colors[i%colors.length],transparent:true,opacity:.88-(i%3)*.1,depthWrite:false,blending:THREE.AdditiveBlending});const mesh=new THREE.Mesh(tempFireGeometry,mat),a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*2.6;mesh.position.set(Math.cos(a)*r,.22+Math.random()*.18,Math.sin(a)*r);mesh.scale.set(.55+Math.random()*.55,base,.55+Math.random()*.55);group.add(mesh);flames.push({mesh,baseY:mesh.position.y,baseScale:mesh.scale.clone(),phase:Math.random()*6.28,opacity:mat.opacity})}group.position.set(x,.05,z);scene.add(group);temporaryFires.push({group,flames,startedAt:Date.now()})}
+function clearTemporaryFires(){for(const fire of temporaryFires){scene.remove(fire.group);for(const q of fire.flames)q.mesh.material.dispose()}temporaryFires.length=0}
+function updateTemporaryFires(){for(let i=temporaryFires.length-1;i>=0;i--){const fire=temporaryFires[i],age=Date.now()-fire.startedAt;if(age>=TEMP_FIRE_LIFETIME){scene.remove(fire.group);for(const q of fire.flames)q.mesh.material.dispose();temporaryFires.splice(i,1);continue}const fade=Math.max(0,Math.min(1,(TEMP_FIRE_LIFETIME-age)/TEMP_FIRE_FADE));for(const q of fire.flames){const pulse=.86+.18*Math.sin(t*12+q.phase);q.mesh.scale.set(q.baseScale.x*pulse,q.baseScale.y*pulse*fade,q.baseScale.z*pulse);q.mesh.position.y=q.baseY+Math.sin(t*8+q.phase)*.08;q.mesh.material.opacity=q.opacity*fade}}}
 function puff(x,y,z,color,size,life,vy,opacity=.7){
  if(puffs.length>=(lowEndDevice?180:420))return;
  const m=new THREE.Sprite(new THREE.SpriteMaterial({map:puffTexture,color,transparent:true,depthWrite:false,opacity,fog:false,rotation:Math.random()*6.28}));
@@ -1190,18 +1193,19 @@ function crash(d){
  }
 }
 function clearWreck(w){if(!w)return;removeGraffitiForWall(w.group.userData.wallId);scene.remove(w.group);w.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});wrecks.splice(wrecks.indexOf(w),1)}
-function clearCrash(){wrecks.slice().forEach(clearWreck);downed=null;quake=0;planeHp=100}
+function clearCrash(){wrecks.slice().forEach(clearWreck);downed=null;quake=0;planeHp=100;clearTemporaryFires();for(const q of puffs){scene.remove(q.m);q.m.material.dispose()}puffs.length=0;skyMix=0;fireClock=0;scene.background.copy(blueSky);scene.fog.color.copy(blueSky);cloudLayer.material.uniforms.uTint.value.copy(whiteCloud);sun.color.set(0xfff1cc)}
 function crashFx(dt){
+ updateTemporaryFires();
  for(let i=puffs.length-1;i>=0;i--){const q=puffs[i];q.age+=dt;const k=q.age/q.life;if(k>=1){scene.remove(q.m);q.m.material.dispose();puffs.splice(i,1);continue}q.m.position.y+=q.vy*dt;q.m.position.x+=q.vx*dt;q.m.position.z+=q.vz*dt;q.m.material.rotation+=q.spin*dt;q.m.scale.setScalar(q.size*(1+k*2));q.m.material.opacity=q.opacity*(1-k)}
  let strength=0;
  const smoke=(fireClock-=dt)<=0;if(smoke)fireClock=lowEndDevice?.22:.1;
  for(const wreck of wrecks.slice()){
   const age=Date.now()-wreck.at;
   if(age>=WRECK+FADE){clearWreck(wreck);continue}
-  const s0=age<WRECK?1:1-(age-WRECK)/FADE;if(s0<1&&!wreck.clean){wreck.clean=true;removeGraffitiForWall(wreck.group.userData.wallId)}strength=Math.max(strength,s0);
-  for(const q of wreck.flames){const s=q.size*s0*(1+.25*Math.sin(t*11+q.phase));q.f.scale.set(s,s*(1+.3*Math.sin(t*17+q.phase*2)),s);q.f.rotation.y+=dt*3}
+  const s0=age<WRECK?1:1-(age-WRECK)/FADE,fireFade=Math.max(0,Math.min(1,(TEMP_FIRE_LIFETIME-age)/TEMP_FIRE_FADE));if(s0<1&&!wreck.clean){wreck.clean=true;removeGraffitiForWall(wreck.group.userData.wallId)}strength=Math.max(strength,fireFade);
+  for(const q of wreck.flames){const s=q.size*fireFade*(1+.25*Math.sin(t*11+q.phase));q.f.visible=fireFade>.001;q.f.scale.set(s,s*(1+.3*Math.sin(t*17+q.phase*2)),s);q.f.rotation.y+=dt*3}
   wreck.group.children.forEach(o=>{if(o.isMesh){o.userData.y??=o.position.y;o.position.y=o.userData.y-(1-s0)*2}});
-  if(smoke){const q=wreck.flames[Math.floor(Math.random()*wreck.flames.length)];puff(q.f.position.x,1.2,q.f.position.z,0x3a3a3e,2,4.5,2,.6*s0)}
+  if(smoke&&fireFade>.02){const q=wreck.flames[Math.floor(Math.random()*wreck.flames.length)],life=Math.max(.15,Math.min(1.2,(TEMP_FIRE_LIFETIME-age)/1000));puff(q.f.position.x,1.2,q.f.position.z,0x3a3a3e,1.6,life,1.2,.45*fireFade)}
  }
  
 skyMix+=(strength-skyMix)*Math.min(1,dt*.7);
@@ -1324,6 +1328,7 @@ let mapReady=false,mapXBounds=[-70,70];function zoneContains(zone,x,z){return !!
 function partQuaternion(p){if(p.matrix){const m=p.matrix,rm=new THREE.Matrix4().set(m[0],m[1],m[2],0,m[3],m[4],m[5],0,m[6],m[7],m[8],0,0,0,0,1);return new THREE.Quaternion().setFromRotationMatrix(rm)}const a=(rotTable[p.rot]||[0,0,0]).map(v=>THREE.MathUtils.degToRad(v));return new THREE.Quaternion().setFromEuler(new THREE.Euler(a[0],a[1],a[2],'YXZ'))}function canMoveTo(x,z){const feet=player.position.y;for(const p of mapParts){if(p.hidden||p.broken||p.door||p.name==='COIN_ZONE'||p.name==='SHOP_ZONE'||String(p.name||'').toUpperCase()==='KAUCJA_ZONE'||!p.collide)continue;const q=partQuaternion(p),sx=p.worldSize[0],sy=p.worldSize[1],sz=p.worldSize[2],el=new THREE.Matrix4().makeRotationFromQuaternion(q).elements,reachY=Math.abs(el[1])*sx/2+Math.abs(el[5])*sy/2+Math.abs(el[9])*sz/2,top=p.worldPos[1]+reachY,bottom=p.worldPos[1]-reachY;if(top<=feet+.2||bottom>feet+PLAYER_HEIGHT||p.modelName==='FOOTBALL_HITBOX'||p.name==='GOL')continue;const local=new THREE.Vector3(x-p.worldPos[0],0,z-p.worldPos[2]).applyQuaternion(q.clone().invert());if(Math.abs(local.x)<sx/2+PLAYER_RADIUS&&Math.abs(local.z)<sz/2+PLAYER_RADIUS)return false}return true}
 function isShopPart(p){if(p.modelName==='TRASH')return false;return shopZones.some(zone=>{const dx=Math.abs(p.worldPos[0]-zone.worldPos[0]),dz=p.worldPos[2]-zone.worldPos[2];return dx<=14.5*MAP_SCALE&&dz>=-10*MAP_SCALE&&dz<=10.5*MAP_SCALE})}
 function breakMapAt(x,z,radius){for(const p of mapParts){if(p.name==='Baseplate'||String(p.name||'').toUpperCase()==='CONSTRUCTION_ZONE'||String(p.modelName||'').toUpperCase()==='CONSTRUCTION_ZONE'||String(p.name||'').toUpperCase()==='KAUCJA_ZONE'||String(p.name||'').toUpperCase()==='KAUCJA_AUTOMAT'||String(p.modelName||'').toUpperCase()==='KAUCJA_AUTOMAT'||String(p.modelName||'').toUpperCase()==='KAUCJA_ZONE'||isShopPart(p)||p.modelName==='TRASH'||p.modelName==='FRIDGE'||p.unbreakable||p.hidden||p.broken||p.road||p.class==='SpawnLocation'||p.name==='COIN_ZONE'||p.name==='SHOP_ZONE')continue;const dx=x-p.worldPos[0],dz=z-p.worldPos[2],extent=Math.hypot(p.worldSize[0],p.worldSize[2])*.35;if(dx*dx+dz*dz>(radius+extent)**2)continue;p.broken=true;if(p.batch){p.batch.setMatrixAt(p.instance,new THREE.Matrix4().makeScale(0,0,0));p.batch.instanceMatrix.needsUpdate=true}for(let i=0;i<3;i++){const size=.12+Math.random()*.2,mesh=new THREE.Mesh(new THREE.BoxGeometry(size,size,size),new THREE.MeshStandardMaterial({color:new THREE.Color(p.color[0]/255,p.color[1]/255,p.color[2]/255)}));mesh.position.set(p.worldPos[0]+(Math.random()-.5)*extent,p.worldPos[1]+Math.random()*Math.max(.15,p.worldSize[1]),p.worldPos[2]+(Math.random()-.5)*extent);scene.add(mesh);debris.push({mesh,vx:(Math.random()-.5)*5,vy:2+Math.random()*4,vz:(Math.random()-.5)*5,life:2.2})}}physicsWorld=createRobloxPhysics(THREE,physParts())}
+function resetMapDestruction(){const dirtyBatches=new Set();for(const p of mapParts){if(p.broken){p.broken=false;if(p.batch){const matrix=new THREE.Matrix4().compose(new THREE.Vector3(...p.worldPos),partQuaternion(p),new THREE.Vector3(...p.worldSize));p.batch.setMatrixAt(p.instance,matrix);dirtyBatches.add(p.batch)}}}for(const batch of dirtyBatches)batch.instanceMatrix.needsUpdate=true;for(const d of debris){scene.remove(d.mesh);d.mesh.geometry?.dispose();d.mesh.material?.dispose?.()}debris.length=0;if(mapReady)physicsWorld=createRobloxPhysics(THREE,physParts())}
 const shopPrices={glock:40,rifle:80,bat:33,boxinggloves:60,sandwich:8,hammer:48,knife:65,pogo:43,lawnmower:45,burger:13,bomb:23,spray:18,boombox:68};
 let shopOffers=[];
 function updateShopClock(){
