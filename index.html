@@ -662,7 +662,7 @@ function resetLocalRound(startedAt){
  document.querySelector('#containerLoot')?.classList.remove('show');
  inventory.length=0;selectedSlot=0;if(boomboxMusicOn)setBoomboxMusic(false,false);
  gunAmmo=3;gunReloading=false;rifleAmmo=30;rifleReloading=false;wallBuildCooldown=0;spraySize=1;coins.forEach(c=>c.visible=true);coinCount=0;updateCoinHud();
- drawInventory();updateAmmoHud();chooseRespawnPosition();verticalVelocity=0;grounded=true;setHealth(100);
+ drawInventory();updateAmmoHud();chooseRespawnPosition();if(football){const ballPart=mapData?.parts?.find(p=>p.name==='FOOTBALL');if(ballPart)football.position.set(ballPart.pos[0]*MAP_SCALE,.42,ballPart.pos[2]*MAP_SCALE);football.userData.vx=0;football.userData.vz=0;football.userData.owner=null;football.userData.lastSyncAt=performance.now()}verticalVelocity=0;grounded=true;setHealth(100);
  if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'player',id:clientId,nick,file,x:player.position.x,z:player.position.z,hp:100,held:'',ry:camera.rotation.y,musicOn:false}));
  toast('Nowa runda');sfx('nowa_runda');
 }
