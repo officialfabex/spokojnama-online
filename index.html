@@ -630,17 +630,17 @@ function makeHeldModel(type){
   return model;
 }
 function updateHeldItem(){
-  const type=inventory[selectedSlot]||'';
-  if(type===heldItemType){const active=!!type&&controls.isLocked;heldItemRoot.visible=active&&cameraMode==='first';thirdPersonHeldRoot.visible=active&&cameraMode==='third';return}
+  const type=inventory[selectedSlot]||'',active=!!type&&type!=='miwosh_toy'&&controls.isLocked;
+  if(type===heldItemType){heldItemRoot.visible=active&&cameraMode==='first';thirdPersonHeldRoot.visible=active&&cameraMode==='third';return}
   clearItemGroup(heldItemRoot);
   clearItemGroup(thirdPersonHeldRoot);
   heldItemType=type;
-  if(type){
+  if(type&&type!=='miwosh_toy'){
     heldItemRoot.add(makeHeldModel(type));
     thirdPersonHeldRoot.add(makeHeldModel(type));
   }
-  heldItemRoot.visible=!!type&&controls.isLocked&&cameraMode==='first';
-  thirdPersonHeldRoot.visible=!!type&&controls.isLocked&&cameraMode==='third';
+  heldItemRoot.visible=active&&cameraMode==='first';
+  thirdPersonHeldRoot.visible=active&&cameraMode==='third';
 }
 const itemNames={glock:'Glock',rifle:'Karabin',bat:'Kij baseballowy',boxinggloves:'Rękawice bokserskie',sandwich:'Kanapka',hammer:'Młotek',knife:'Kosa',pogo:'Pogo',lawnmower:'Kosiarka',burger:'Burger',bomb:'Bomba',spray:'Spray',fries:'Frytki',icecream:'Lody',pizza:'Pizza',skippy:'Skippy Snacks',miwosh_toy:'Super zabawka',bottle:'Butelka',bottle_green:'Butelka',bottle_blue:'Butelka',bottle_amber:'Butelka',bottle_clear:'Butelka',bottle_purple:'Butelka',boombox:'Boombox'},itemIcons={glock:'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#333b42" stroke="#bac5cb" stroke-width="1.5" d="M5 13h27l6 4v5H27l-3 17h-9l2-16H5z"/><path fill="#151a1e" d="M7 15h24v4H7zm14 7h6l-2 14h-6z"/><path fill="#717d84" d="M34 14h7v5h-7z"/></svg>',burger:'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#d78b34" stroke="#ffe1a0" stroke-width="1.5" d="M7 20a17 12 0 0 1 34 0z"/><path fill="#54a52d" d="M6 22h36l-4 5H10z"/><path fill="#873b20" d="M8 28h32a8 5 0 0 1-8 7H16a8 5 0 0 1-8-7"/><path fill="#e6a544" d="M8 35h32a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5"/><g fill="#fff0c1"><circle cx="17" cy="15" r="1"/><circle cx="25" cy="12" r="1"/><circle cx="32" cy="16" r="1"/></g></svg>',bomb:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="23" cy="28" r="15" fill="#343b40" stroke="#aeb9bd" stroke-width="2"/><path d="M23 13v-5h7l4 4" fill="none" stroke="#d9c08c" stroke-width="4" stroke-linecap="round"/><path d="M34 7l2-4m3 8 5-1" stroke="#ffb735" stroke-width="2" stroke-linecap="round"/></svg>',spray:'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#28343b" d="M17 11h15v6H17zM19 17h12v24H14V20z"/><path fill="#9c53d5" stroke="#e4c6ff" stroke-width="1.5" d="M16 21h16v18H16z"/><path fill="#d3dce0" d="M20 6h12v5H20z"/><path d="M27 9h12m0 0 5-3m-5 3 5 3" fill="none" stroke="#b7d0db" stroke-width="2" stroke-linecap="round"/></svg>',bat:'<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(39 24 24)"><path d="M18 5 Q24 1 30 5 L28.5 25 Q28 30 25.5 33 L25.5 40 Q24 43 21 40 L21 33 Q18.5 30 18 25 Z" fill="#c58a4d" stroke="#f0c987" stroke-width="1.7"/><path d="M20 31 L26 31 L25.5 40 Q24 43 21 40 Z" fill="#39251d"/><path d="M20 34h5.5M20.5 37h5" stroke="#d8b477" stroke-width="1.2" stroke-linecap="round"/><path d="M18.5 25.5 Q23.5 28 28.5 25.5" fill="none" stroke="#e0b66f" stroke-width="1.6"/></g></svg>',boxinggloves:'🥊',sandwich:'🥪',rifle:'🔫',hammer:'🔨',knife:'🗡️',pogo:'🦘',lawnmower:'🚜',boombox:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="12" width="40" height="29" rx="5" fill="#34444c" stroke="#a8bac2" stroke-width="2"/><rect x="8" y="16" width="32" height="20" rx="3" fill="#17232b"/><circle cx="17" cy="26" r="7" fill="#52636c" stroke="#b8c5cb"/><circle cx="17" cy="26" r="3" fill="#17232b"/><circle cx="31" cy="26" r="7" fill="#52636c" stroke="#b8c5cb"/><circle cx="31" cy="26" r="3" fill="#17232b"/><path d="M14 12V7h20v5" fill="none" stroke="#a8bac2" stroke-width="3" stroke-linecap="round"/></svg>'}
 const BOTTLE_TYPES=new Set(['bottle','bottle_green','bottle_blue','bottle_amber','bottle_clear','bottle_purple']);const isBottleItem=type=>BOTTLE_TYPES.has(type);
@@ -1323,7 +1323,7 @@ const CHARACTER_IMAGES={jeremiasz:'jeremiasz.png',burger:'burger.png',chase:'cha
 function characterImage(name){const fileName=CHARACTER_IMAGES[name]||'jeremiasz.png';return 'assets/characters/'+fileName.split('/').map(encodeURIComponent).join('/')}
 function characterHeight(name){return name==='wiesniak'||name==='realistyczny_wiesniak'?.82:1.5}
 function starterItemForCharacter(name){const base=String(name||'jeremiasz').replace(/^realistyczny_/,'');return ({jeremiasz:'sandwich',burger:'burger',chase:'icecream',wiesniak:'fries',jax_spokojnama:'glock',miwosh:'miwosh_toy',piesel:'skippy',jeszyk:'glock',chomik_precel:'rifle',gami_ber:'spray',bandera:'boombox',kasane_teto:'hammer',kasane_lysy:'lawnmower'})[base]||'sandwich'}
-function applyCharacterLoadout(){inventory.length=0;inventory.push(starterItemForCharacter(file));selectedSlot=0;drawInventory()}
+function applyCharacterLoadout(){inventory.length=0;const starter=starterItemForCharacter(file);if(starter==='miwosh_toy')inventory.push('miwosh_toy','miwosh_toy','miwosh_toy','miwosh_toy','miwosh_toy');else inventory.push(starter);selectedSlot=0;drawInventory()}
 function clearMiwoshBounce(){const wasActive=miwoshBounceActive;miwoshBounceActive=false;if(miwoshBounceModel){scene.remove(miwoshBounceModel);miwoshBounceModel=null}verticalVelocity=0;knockbackVX=0;knockbackVZ=0;if(wasActive&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'player',id:clientId,nick,file,x:player.position.x,y:player.position.y,z:player.position.z,jumping:false,miwoshBounce:false,hp:health,held:inventory[selectedSlot]||'',ry:player.rotation.y,musicOn:boomboxMusicOn,eating:!!eating}))}
 function toggleMiwoshBounce(){if(!controls.isLocked||inventory[selectedSlot]!=='miwosh_toy')return;if(miwoshBounceActive){const onPlatform=Math.abs(player.position.y-miwoshBounceBaseY)<.06;clearMiwoshBounce();grounded=onPlatform;toast('Super zabawka wyłączona');return}const bounceModel=makeMiwoshBounceModel();if(!bounceModel){toast('Model Super Zabawki jeszcze się ładuje');return}miwoshBounceX=player.position.x;miwoshBounceZ=player.position.z;miwoshBounceBaseY=player.position.y;miwoshBounceModel=bounceModel;miwoshBounceModel.position.set(miwoshBounceX,miwoshBounceBaseY,miwoshBounceZ);scene.add(miwoshBounceModel);miwoshBounceActive=true;verticalVelocity=12.5;grounded=false;knockbackVX=0;knockbackVZ=0;keys.clear();toast('Super zabawka aktywna · kliknij ponownie, aby wyłączyć')}
 addEventListener('keydown',e=>{if(!miwoshBounceActive||e.code==='Escape')return;e.preventDefault();e.stopImmediatePropagation()},true);
@@ -1410,8 +1410,8 @@ function setRemote(d){
   const held=typeof d.held==='string'&&valid.includes(d.held)?d.held:'';
   if(held!==r.heldType){
     if(r.heldModel){r.holder.remove(r.heldModel);clearItemGroup(r.heldModel)}
-    r.heldType=held;r.heldModel=held?itemModel(held):null;
-    if(r.heldModel){r.heldModel.scale.setScalar((isBottleItem(held) ? .58 : held==='boombox' ? .68 : held==='miwosh_toy' ? .36 : .52));if(FRONT[held]){r.heldModel.scale.setScalar(FRONT[held].s);poseGloves(r.heldModel,held)}centerHeldModel(r.heldModel);r.heldModel.position.set(.31,r.h===.82?.55:.96,-.48);r.heldModel.rotation.set(0,0,0);r.holder.add(r.heldModel);if(held==='hammer')r.heldModel.rotation.set(0,-Math.PI/2,0)}
+    r.heldType=held;r.heldModel=held&&held!=='miwosh_toy'?itemModel(held):null;
+    if(r.heldModel){r.heldModel.scale.setScalar((isBottleItem(held) ? .58 : held==='boombox' ? .68 : .52));if(FRONT[held]){r.heldModel.scale.setScalar(FRONT[held].s);poseGloves(r.heldModel,held)}centerHeldModel(r.heldModel);r.heldModel.position.set(.31,r.h===.82?.55:.96,-.48);r.heldModel.rotation.set(0,0,0);r.holder.add(r.heldModel);if(held==='hammer')r.heldModel.rotation.set(0,-Math.PI/2,0)}
   }
   refreshPlayerList();
 }
@@ -1503,12 +1503,9 @@ function refreshLoadedMiwoshToy(){
   if(inventory[selectedSlot]==='miwosh_toy'){heldItemType='';updateHeldItem()}
   for(const remote of remotes.values()){
     if(remote.miwoshBounce&&!remote.bounceModel){remote.bounceModel=makeMiwoshBounceModel();if(remote.bounceModel)remote.holder.add(remote.bounceModel)}
-    if(remote.heldType!=='miwosh_toy'||!remote.holder)continue;
-    if(remote.heldModel){remote.holder.remove(remote.heldModel);clearItemGroup(remote.heldModel)}
-    remote.heldModel=itemModel('miwosh_toy');
-    remote.heldModel.scale.setScalar(.36);centerHeldModel(remote.heldModel);
-    remote.heldModel.position.set(.31,remote.h===.82?.55:.96,-.48);
-    remote.holder.add(remote.heldModel);
+    if(remote.heldType==='miwosh_toy'&&remote.heldModel){
+      remote.holder.remove(remote.heldModel);clearItemGroup(remote.heldModel);remote.heldModel=null;
+    }
   }
   for(const icon of document.querySelectorAll('.itemViewport[data-item="miwosh_toy"]'))icon.replaceChildren();
   renderItemPreviews();
