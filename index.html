@@ -786,11 +786,7 @@ function damageWallAtAim(weapon){
  if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'action',action:'wallDamage',id:clientId,wallId:id,weapon}));
  else hitWall(id,dmg);
 }
-function wallMessage(text){
- if(typeof text!=='string'||!text.startsWith('~wall:'))return false;
- try{const d=JSON.parse(text.slice(6));if(d.c!==clientId)hitWall(d.id,d.dmg)}catch(e){console.error(e)}
- return true;
-}
+function wallMessage(text){return typeof text==='string'&&text.startsWith('~wall:')}
 function bombWalls(x,z,bombId){if(socket?.readyState===WebSocket.OPEN&&bombId){socket.send(JSON.stringify({kind:'action',action:'bombWalls',id:clientId,bombId}));return}for(const w of Array.from(builtWalls.values()))if(Math.hypot(w.x-x,w.z-z)<5.5)hitWall(w.id,80)}
 function fireRifle(){if(inventory[selectedSlot]!=='rifle'||rifleReloading||rifleAmmo<=0)return;const now=performance.now();if(now-lastRifleShot<105)return;lastRifleShot=now;rifleAmmo--;updateAmmoHud();const p=player.position,dir=camera.getWorldDirection(new THREE.Vector3());if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'action',action:'rifleShot',id:clientId,x:p.x,z:p.z,dx:dir.x,dz:dir.z}));damageWallAtAim('rifle');shootPlane(7,dir);showShotEffect(dir);if(now-lastSpraySound>75){sfx('karabin')||playSfx('gun');lastSpraySound=now}}
 function performMelee(weapon){attackStart=performance.now();punchSide^=1;const p=player.position,dir=camera.getWorldDirection(new THREE.Vector3());if(weapon==='knife'){knifeSwingUntil=performance.now()+360;knifeSpinUntil=0}else if(weapon==='bat'||weapon==='boxinggloves'){knifeSwingUntil=0}if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'action',action:'melee',id:clientId,weapon,x:p.x,z:p.z,dx:dir.x,dz:dir.z}));damageWallAtAim(weapon);sfx(weapon==='bat'?'swist_kija':'cios')||playSfx('gun')}
