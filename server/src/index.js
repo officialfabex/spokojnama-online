@@ -603,15 +603,13 @@ export class GlobalRoom {
     if (!id) return;
     const state = await this.ctx.storage.get("scooterState");
     if (state && Array.isArray(state.items)) {
-      let changed = false;
-      for (const scooter of state.items) if (scooter.rider === id) { scooter.rider = null; changed = true; }
-      if (changed) {
+      const released = state.items.filter(scooter => scooter.rider === id);
+      if (released.length) {
+        for (const scooter of released) scooter.rider = null;
         await this.ctx.storage.put("scooterState", state);
-        for (const scooter of state.items) {
-          if (scooter.rider === null) {
-            const update = JSON.stringify({ kind: "scooterUpdate", scooter });
-            for (const client of this.ctx.getWebSockets()) { try { client.send(update); } catch {} }
-          }
+        for (const scooter of released) {
+          const update = JSON.stringify({ kind: "scooterUpdate", scooter });
+          for (const client of this.ctx.getWebSockets()) { try { client.send(update); } catch {} }
         }
       }
     }
