@@ -220,66 +220,69 @@ const ground=new THREE.Mesh(new THREE.BoxGeometry(90,.3,90),new THREE.MeshStanda
 const coins=[];for(let i=0;i<24;i++){let a=i*2.399,r=5+(i%6)*5;const m=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.09,18),new THREE.MeshStandardMaterial({color:0xffc837,metalness:.55,roughness:.25,emissive:0x5c3900}));m.rotation.x=Math.PI/2;m.position.set(Math.cos(a)*r,.55,-20+Math.sin(a)*r);scene.add(m);coins.push(m)}
 const itemPickups=[];const pickupHighlight=new THREE.Box3Helper(new THREE.Box3(),0xa4e86c);pickupHighlight.visible=false;pickupHighlight.material.depthTest=true;pickupHighlight.material.transparent=true;pickupHighlight.material.opacity=.95;pickupHighlight.renderOrder=999;scene.add(pickupHighlight);const interactHighlight=new THREE.Box3Helper(new THREE.Box3(),0xffd76a);interactHighlight.visible=false;interactHighlight.material.depthTest=true;interactHighlight.material.transparent=true;interactHighlight.material.opacity=.95;interactHighlight.renderOrder=998;scene.add(interactHighlight);let interactTargets=[],planeLootTargets=[],scooters=[],mountedScooterId=null,lastScooterSendAt=0,scooterActionPending=false,pendingKukirinPlace=false;
 
-const KUKIRIN_RIDE_Y=.52;
+const KUKIRIN_RIDE_Y=.49;
 function makeKukirinModel(){
  const root=new THREE.Group(),wheels=[];
- const rubber=new THREE.MeshStandardMaterial({color:0x111519,roughness:.94});
- const tireSide=new THREE.MeshStandardMaterial({color:0x242a30,roughness:.9});
- const metal=new THREE.MeshStandardMaterial({color:0xaeb8c1,metalness:.78,roughness:.27});
- const dark=new THREE.MeshStandardMaterial({color:0x252c33,metalness:.42,roughness:.48});
- const frame=new THREE.MeshStandardMaterial({color:0x171d23,metalness:.55,roughness:.36});
- const trim=new THREE.MeshStandardMaterial({color:0xe5a52f,metalness:.38,roughness:.36});
- const grip=new THREE.MeshStandardMaterial({color:0x17191c,roughness:1});
- const lamp=new THREE.MeshStandardMaterial({color:0xfff0bb,emissive:0xffc45b,emissiveIntensity:1.15});
- const tail=new THREE.MeshStandardMaterial({color:0xe32b32,emissive:0x9b080e,emissiveIntensity:.75});
+ const rubber=new THREE.MeshStandardMaterial({color:0x101419,roughness:.96});
+ const rubberSide=new THREE.MeshStandardMaterial({color:0x252c33,roughness:.88});
+ const metal=new THREE.MeshStandardMaterial({color:0xaeb8c1,metalness:.78,roughness:.3});
+ const black=new THREE.MeshStandardMaterial({color:0x1b2229,metalness:.48,roughness:.4});
+ const deckMat=new THREE.MeshStandardMaterial({color:0x252d35,metalness:.38,roughness:.48});
+ const gold=new THREE.MeshStandardMaterial({color:0xe9a52e,metalness:.4,roughness:.38});
+ const grip=new THREE.MeshStandardMaterial({color:0x111519,roughness:1});
+ const headlight=new THREE.MeshStandardMaterial({color:0xfff0c4,emissive:0xffd06a,emissiveIntensity:1.35});
+ const taillight=new THREE.MeshStandardMaterial({color:0xf02c35,emissive:0x9f0810,emissiveIntensity:.8});
  const box=(w,h,d,mat,x,y,z,r=.025)=>{const m=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,4,r),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;root.add(m);return m};
  const rod=(a,b,r,mat)=>{const from=new THREE.Vector3(...a),to=new THREE.Vector3(...b),dir=to.clone().sub(from),m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,dir.length(),16),mat);m.position.copy(from).add(to).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());m.castShadow=true;m.receiveShadow=true;root.add(m);return m};
- const sphere=(radius,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(radius,16,12),mat);m.position.set(x,y,z);m.castShadow=true;root.add(m);return m};
- for(const z of [-.59,.59]){
-  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.225,.225,.15,36),rubber);
-  wheel.rotation.z=Math.PI/2;wheel.position.set(0,.235,z);wheel.castShadow=true;root.add(wheel);wheels.push(wheel);
-  const sidewall=new THREE.Mesh(new THREE.TorusGeometry(.178,.012,8,32),tireSide);
-  sidewall.rotation.y=Math.PI/2;sidewall.position.set(-.077,.235,z);root.add(sidewall);
-  const rim=new THREE.Mesh(new THREE.TorusGeometry(.145,.018,8,32),metal);
-  rim.rotation.y=Math.PI/2;rim.position.set(-.087,.235,z);root.add(rim);
-  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.066,.066,.19,24),dark);
-  hub.rotation.z=Math.PI/2;hub.position.set(0,.235,z);hub.castShadow=true;root.add(hub);
-  for(const x of [-.101,.101]){
-   const cap=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.012,20),metal);
-   cap.rotation.z=Math.PI/2;cap.position.set(x,.235,z);root.add(cap);
+ const wheelZ=[-.445,.445];
+ for(const z of wheelZ){
+  const tire=new THREE.Mesh(new THREE.CylinderGeometry(.205,.205,.17,36),rubber);
+  tire.rotation.z=Math.PI/2;tire.position.set(0,.215,z);tire.castShadow=true;root.add(tire);wheels.push(tire);
+  for(const x of [-.091,.091]){
+   const rim=new THREE.Mesh(new THREE.TorusGeometry(.137,.017,8,32),metal);
+   rim.rotation.y=Math.PI/2;rim.position.set(x,.215,z);root.add(rim);
+   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.061,.061,.012,20),gold);
+   hub.rotation.z=Math.PI/2;hub.position.set(x*1.04,.215,z);root.add(hub);
   }
-  const fender=new THREE.Mesh(new THREE.TorusGeometry(.245,.035,8,32,Math.PI),frame);
-  fender.rotation.y=Math.PI/2;fender.position.set(0,.235,z);fender.castShadow=true;root.add(fender);
+  const fender=new THREE.Mesh(new THREE.TorusGeometry(.226,.034,8,36,Math.PI),black);
+  fender.rotation.y=Math.PI/2;fender.position.set(0,.215,z);fender.castShadow=true;root.add(fender);
  }
- // Sztywny, długi podest z gumową powierzchnią i metalowymi krawędziami.
- box(.34,.11,1.22,frame,0,.415,0,.065);
- box(.285,.018,.91,grip,0,.478,.015,.045);
- box(.22,.012,.22,dark,0,.493,-.31,.025);
- box(.055,.016,.78,trim,-.151,.438,.015,.012);
- box(.055,.016,.78,trim,.151,.438,.015,.012);
- for(const z of [-.43,-.29,-.15,-.01,.13,.27,.41]){
-  box(.22,.004,.012,dark,0,.49,z,.004);
+ // Krótki, szeroki podest w stylu ciężkiej hulajnogi elektrycznej.
+ box(.405,.135,.91,deckMat,0,.405,.015,.065);
+ box(.345,.018,.69,grip,0,.481,.005,.035);
+ box(.30,.105,.27,black,0,.365,.275,.035);
+ box(.07,.018,.70,gold,-.174,.428,.01,.012);
+ box(.07,.018,.70,gold,.174,.428,.01,.012);
+ // Oznaczenie i poprzeczne żłobienia na podeście.
+ box(.16,.008,.035,gold,0,.493,-.02,.008);
+ for(const z of [-.25,-.13,-.01,.11,.23])box(.265,.004,.012,black,0,.493,z,.003);
+ // Wahacz i amortyzatory przy obu kołach.
+ for(const side of [-1,1]){
+  rod([side*.13,.33,.31],[side*.14,.12,.43],.027,black);
+  rod([side*.13,.33,-.31],[side*.14,.12,-.43],.027,black);
+  box(.035,.045,.14,gold,side*.17,.32,.31,.012);
  }
- // Przedni widelec i kolumna kierownicy.
- rod([0,.27,-.58],[0,1.085,-.75],.038,metal);
- rod([-.085,.25,-.58],[-.085,.56,-.63],.022,frame);
- rod([.085,.25,-.58],[.085,.56,-.63],.022,frame);
- box(.105,.09,.11,dark,0,.61,-.65,.025);
- rod([-.34,1.105,-.75],[.34,1.105,-.75],.024,metal);
- rod([-.38,1.105,-.75],[-.22,1.105,-.75],.044,grip);
- rod([.22,1.105,-.75],[.38,1.105,-.75],.044,grip);
- rod([.26,1.105,-.75],[.35,1.19,-.75],.012,metal);
- box(.12,.09,.055,lamp,0,.94,-.79,.025);
- box(.075,.035,.018,tail,0,.465,.625,.012);
- box(.07,.025,.02,trim,0,.48,-.615,.01);
- // Osłony osi, odblaski i podpórka.
- for(const x of [-.19,.19]){
-  box(.025,.055,.16,trim,x,.39,.01,.012);
-  sphere(.023,trim,x,.34,-.43);
-  rod([x*.72,.19,.19],[x,.045,.30],.012,metal);
+ // Gruba przednia kolumna, lekko cofnięta, z panelem sterowania.
+ rod([0,.27,-.43],[0,.91,-.52],.055,metal);
+ rod([-.085,.29,-.43],[-.085,.57,-.47],.024,black);
+ rod([.085,.29,-.43],[.085,.57,-.47],.024,black);
+ box(.17,.13,.12,black,0,.78,-.51,.025);
+ box(.105,.035,.055,headlight,0,.83,-.575,.012);
+ // Szeroka kierownica z gumowymi uchwytami i dźwignią hamulca.
+ rod([-.37,.99,-.52],[.37,.99,-.52],.026,metal);
+ rod([-.40,.99,-.52],[-.22,.99,-.52],.047,grip);
+ rod([.22,.99,-.52],[.40,.99,-.52],.047,grip);
+ rod([.28,1.00,-.52],[.37,1.09,-.52],.012,metal);
+ box(.075,.025,.02,taillight,0,.48,.475,.009);
+ box(.065,.022,.035,gold,0,.49,-.455,.01);
+ // Błotnik tylny, podpórka i boczne odblaski.
+ box(.22,.035,.13,black,0,.39,.45,.025);
+ rod([.16,.33,.16],[.23,.045,.24],.014,metal);
+ box(.11,.018,.065,black,.23,.025,.24,.012);
+ for(const x of [-.215,.215]){
+  box(.025,.055,.10,gold,x,.36,.015,.008);
+  const marker=new THREE.Mesh(new THREE.SphereGeometry(.021,12,8),headlight);marker.position.set(x,.35,-.34);root.add(marker);
  }
- rod([.15,.34,.18],[.22,.055,.25],.014,frame);
- box(.09,.018,.055,dark,.22,.025,.25,.012);
  return {root,wheels};
 }
 function scooterSpawnList(startedAt){
@@ -320,7 +323,7 @@ function placeKukirin(){
  socket.send(JSON.stringify({kind:'scooterPlace',id:clientId,scooterId:id,x,z,yaw}));
  pendingKukirinPlace=true;inventory.splice(selectedSlot,1);drawInventory();sfx('budowanie');toast('Stawiasz Kukirina…');
 }
-function mountKukirin(scooter){if(!scooter||scooterActionPending||!controls.isLocked)return;if(socket?.readyState!==WebSocket.OPEN){toast('Brak połączenia z serwerem');return}scooterActionPending=true;socket.send(JSON.stringify({kind:'scooterMount',id:clientId,scooterId:scooter.id}))}
+function mountKukirin(scooter){if(!scooter||scooterActionPending||!controls.isLocked)return;if(socket?.readyState!==WebSocket.OPEN){toast('Brak połączenia z serwerem');return}const p=player.position;scooterActionPending=true;socket.send(JSON.stringify({kind:'scooterMount',id:clientId,scooterId:scooter.id,x:p.x,z:p.z}));setTimeout(()=>{if(scooterActionPending){scooterActionPending=false;toast('Brak odpowiedzi serwera. Spróbuj ponownie.')}},1800)}
 function dismountKukirin(){if(!mountedScooterId||scooterActionPending)return;if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'scooterDismount',id:clientId,scooterId:mountedScooterId}));mountedScooterId=null;scooterActionPending=false;player.position.y=Math.max(.02,player.position.y-KUKIRIN_RIDE_Y);grounded=player.position.y<=.03;verticalVelocity=0;toast('Zszedłeś z Kukirina')}
 function moveMountedKukirin(dt,yaw){
  const scooter=scooters.find(s=>s.id===mountedScooterId);if(!scooter){mountedScooterId=null;return}player.rotation.y=yaw;
@@ -808,7 +811,7 @@ function resetLocalRound(startedAt){
  if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({kind:'player',id:clientId,nick,file,x:player.position.x,z:player.position.z,hp:100,held:inventory[selectedSlot]||'',miwoshBounce:false,ry:player.rotation.y,musicOn:false}));
  toast('Nowa runda');sfx('nowa_runda');
 }
-function connect(){const proto=location.protocol==='https:'?'wss:':'ws:';socket=new WebSocket(proto+'//'+location.host+'/api/online');let connected=false;socket.onopen=()=>{connected=true;status.textContent='';const p=player.position;socket.send(JSON.stringify({kind:'player',id:clientId,nick,file,x:p.x,y:p.y,z:p.z,jumping:!grounded,pogoJump:!grounded&&inventory[selectedSlot]==='pogo',miwoshBounce:miwoshBounceActive,hp:health,held:inventory[selectedSlot]||'',ry:player.rotation.y,musicOn:boomboxMusicOn}));socket.send(JSON.stringify({kind:'lootSync',id:clientId}));socket.send(JSON.stringify({kind:'graffitiSync',id:clientId}));socket.send(JSON.stringify({kind:'dropSync',id:clientId}));socket.send(JSON.stringify({kind:'mapBlastSync',id:clientId}));socket.send(JSON.stringify({kind:'footballSync',id:clientId}));socket.send(JSON.stringify({kind:'wallSync',id:clientId}));socket.send(JSON.stringify({kind:'roundSync',id:clientId}));socket.send(JSON.stringify({kind:'planeSync'}))};socket.onclose=e=>{if(e.code===4003){status.textContent='Zostałeś wyrzucony przez administratora.';document.querySelector('#start').style.display='grid';document.querySelector('#hud').style.display='none';if(controls.isLocked)controls.unlock()}else if(e.code===4002){status.textContent='Połączenie zakończone.';document.querySelector('#start').style.display='grid';document.querySelector('#hud').style.display='none';if(controls.isLocked)controls.unlock()}else if(e.code===4001){status.textContent='Masz bana na tym serwerze.';document.querySelector('#start').style.display='grid';document.querySelector('#hud').style.display='none';if(controls.isLocked)controls.unlock()}else if(!connected){status.textContent='Nie można połączyć z serwerem. Możliwy ban IP lub chwilowa awaria.';document.querySelector('#start').style.display='grid';document.querySelector('#hud').style.display='none';if(controls.isLocked)controls.unlock()}else status.textContent='Rozłączono z serwerem.';mountedScooterId=null;scooterActionPending=false;socket=null};socket.onerror=()=>{status.textContent='Nie można połączyć z serwerem.'};socket.onmessage=e=>{const d=JSON.parse(e.data);if(d.kind==='scooterState')setScooterState(d.scooters);else if(d.kind==='scooterAdded'||d.kind==='scooterUpdate'){addOrUpdateScooter(d.scooter);scooterActionPending=false;if(d.kind==='scooterAdded'&&d.scooter?.owner===clientId)pendingKukirinPlace=false}else if(d.kind==='scooterAction'){scooterActionPending=false;if(d.action==='place'&&!d.ok&&pendingKukirinPlace){pendingKukirinPlace=false;inventory.push('kukirin');selectedSlot=inventory.length-1;drawInventory();toast('Nie udało się postawić Kukirina')}else if(!d.ok&&d.action==='mount')toast(d.reason==='occupied'?'Ten Kukirin jest już zajęty':d.reason==='too_far'?'Podejdź bliżej Kukirina':'Nie udało się wsiąść na Kukirina')}if(d.kind==='planeState'){
+function connect(){const proto=location.protocol==='https:'?'wss:':'ws:';socket=new WebSocket(proto+'//'+location.host+'/api/online');let connected=false;socket.onopen=()=>{connected=true;status.textContent='';const p=player.position;socket.send(JSON.stringify({kind:'player',id:clientId,nick,file,x:p.x,y:p.y,z:p.z,jumping:!grounded,pogoJump:!grounded&&inventory[selectedSlot]==='pogo',miwoshBounce:miwoshBounceActive,hp:health,held:inventory[selectedSlot]||'',ry:player.rotation.y,musicOn:boomboxMusicOn}));socket.send(JSON.stringify({kind:'lootSync',id:clientId}));socket.send(JSON.stringify({kind:'graffitiSync',id:clientId}));socket.send(JSON.stringify({kind:'dropSync',id:clientId}));socket.send(JSON.stringify({kind:'mapBlastSync',id:clientId}));socket.send(JSON.stringify({kind:'footballSync',id:clientId}));socket.send(JSON.stringify({kind:'wallSync',id:clientId}));socket.send(JSON.stringify({kind:'roundSync',id:clientId}));socket.send(JSON.stringify({kind:'planeSync'}))};socket.onclose=e=>{if(e.code===4003){status.textContent='Zostałeś wyrzucony przez administratora.';document.querySelector('#start').style.display='grid';document.querySelector('#hud').style.display='none';if(controls.isLocked)controls.unlock()}else if(e.code===4002){status.textContent='Połączenie zakończone.';document.querySelector('#start').style.display='grid';document.querySelector('#hud').style.display='none';if(controls.isLocked)controls.unlock()}else if(e.code===4001){status.textContent='Masz bana na tym serwerze.';document.querySelector('#start').style.display='grid';document.querySelector('#hud').style.display='none';if(controls.isLocked)controls.unlock()}else if(!connected){status.textContent='Nie można połączyć z serwerem. Możliwy ban IP lub chwilowa awaria.';document.querySelector('#start').style.display='grid';document.querySelector('#hud').style.display='none';if(controls.isLocked)controls.unlock()}else status.textContent='Rozłączono z serwerem.';mountedScooterId=null;scooterActionPending=false;socket=null};socket.onerror=()=>{status.textContent='Nie można połączyć z serwerem.'};socket.onmessage=e=>{const d=JSON.parse(e.data);if(d.kind==='scooterState')setScooterState(d.scooters);else if(d.kind==='scooterAdded'||d.kind==='scooterUpdate'){addOrUpdateScooter(d.scooter);scooterActionPending=false;if(d.kind==='scooterAdded'&&d.scooter?.owner===clientId)pendingKukirinPlace=false}else if(d.kind==='scooterAction'){scooterActionPending=false;if(d.action==='place'&&!d.ok&&pendingKukirinPlace){pendingKukirinPlace=false;inventory.push('kukirin');selectedSlot=inventory.length-1;drawInventory();toast('Nie udało się postawić Kukirina')}else if(!d.ok&&d.action==='mount')toast(d.reason==='occupied'?'Ten Kukirin jest już zajęty':d.reason==='too_far'?'Podejdź bliżej Kukirina':d.reason==='position'?'Odświeżam pozycję gracza. Spróbuj ponownie.':d.reason==='missing'?'Nie znaleziono tego Kukirina':d.reason==='not_ready'?'Kukiriny jeszcze się ładują':'Nie udało się wsiąść na Kukirina')}if(d.kind==='planeState'){
  if(Number.isFinite(d.serverNow))planeClockOffset=d.serverNow-Date.now();
  const currentTrip=Math.floor((Date.now()+planeClockOffset)/FLIGHT);
  if(d.trip===currentTrip){
