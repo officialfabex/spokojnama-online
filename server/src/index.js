@@ -216,19 +216,34 @@ export class GlobalRoom {
       const attachment = socket.deserializeAttachment() || {};
       if (!attachment.id || attachment.id !== payload.id || typeof payload.scooterId !== "string") return;
       const state = await this.ctx.storage.get("scooterState");
-      if (!state || !Array.isArray(state.items)) return;
+      if (!state || !Array.isArray(state.items)) {
+        try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false, reason: "not_ready" })); } catch {}
+        return;
+      }
       const scooter = state.items.find(s => s.id === payload.scooterId);
       if (!scooter) { try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false, reason: "missing" })); } catch {} return; }
 
       if (payload.kind === "scooterMount") {
-        // Sam zapisany rider ID nie wystarcza: połączenie musi nadal zgłaszać
-        // jazdę na tym konkretnym Kukirinie.
+        const now = Date.now();
+        const mountX = Number.isFinite(payload.x) ? payload.x : attachment.x;
+        const mountZ = Number.isFinite(payload.z) ? payload.z : attachment.z;
+        const positionFresh = Number.isFinite(attachment.lastPositionAt) && now - attachment.lastPositionAt <= 4000;
+        const positionMatches = Number.isFinite(attachment.x) && Number.isFinite(attachment.z) &&
+          Math.hypot(mountX - attachment.x, mountZ - attachment.z) <= 5.5;
+        if (!positionFresh || !Number.isFinite(mountX) || !Number.isFinite(mountZ) ||
+            !positionMatches || Math.abs(mountX) > 500 || Math.abs(mountZ) > 500) {
+          try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false, reason: "position" })); } catch {}
+          return;
+        }
+
+        // Stary rider ID nie blokuje pojazdu. Aktywny gracz musi mieć
+        // przypisany ten sam pojazd i świeżą pozycję.
         const riderSocket = scooter.rider ? this.ctx.getWebSockets().find(client => {
           const rider = client.deserializeAttachment() || {};
           return rider.id === scooter.rider &&
             rider.mountedScooterId === scooter.id &&
-            Number.isFinite(rider.x) && Number.isFinite(rider.z) &&
-            Math.hypot(rider.x - scooter.x, rider.z - scooter.z) <= 4.5;
+            Number.isFinite(rider.lastPositionAt) &&
+            now - rider.lastPositionAt <= 2500;
         }) : null;
         if (scooter.rider && !riderSocket) {
           scooter.rider = null;
@@ -241,16 +256,13 @@ export class GlobalRoom {
           try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false, reason: "occupied" })); } catch {}
           return;
         }
-        if (!Number.isFinite(attachment.lastPositionAt) || Date.now() - attachment.lastPositionAt > 1000) {
-          try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false, reason: "position" })); } catch {}
-          return;
-        }
-        if (Math.hypot(scooter.x - attachment.x, scooter.z - attachment.z) > 3.4) {
+        if (Math.hypot(scooter.x - mountX, scooter.z - mountZ) > 3.8) {
           try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false, reason: "too_far" })); } catch {}
           return;
         }
+        // Zapisz świeżą pozycję z żądania, a potem przypisz hulajnogę.
+        socket.serializeAttachment({ ...attachment, x: mountX, z: mountZ, lastPositionAt: now, mountedScooterId: scooter.id });
         scooter.rider = attachment.id;
-        socket.serializeAttachment({ ...attachment, mountedScooterId: scooter.id });
       } else {
         if (scooter.rider !== attachment.id) return;
         scooter.rider = null;
