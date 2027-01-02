@@ -218,13 +218,35 @@ export class GlobalRoom {
       const state = await this.ctx.storage.get("scooterState");
       if (!state || !Array.isArray(state.items)) return;
       const scooter = state.items.find(s => s.id === payload.scooterId);
-      if (!scooter) { try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false })); } catch {} return; }
+      if (!scooter) { try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false, reason: "missing" })); } catch {} return; }
+
       if (payload.kind === "scooterMount") {
-        const riderActive = scooter.rider && this.ctx.getWebSockets().some(client => client !== socket && client.deserializeAttachment()?.id === scooter.rider);
-        if ((scooter.rider && scooter.rider !== attachment.id && riderActive) ||
-            !Number.isFinite(attachment.lastPositionAt) || Date.now() - attachment.lastPositionAt > 1000 ||
-            Math.hypot(scooter.x - attachment.x, scooter.z - attachment.z) > 3.4) {
-          try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false })); } catch {}
+        // Sam zapisany rider ID nie wystarcza: połączenie musi nadal zgłaszać
+        // jazdę na tym konkretnym Kukirinie.
+        const riderSocket = scooter.rider ? this.ctx.getWebSockets().find(client => {
+          const rider = client.deserializeAttachment() || {};
+          return rider.id === scooter.rider &&
+            rider.mountedScooterId === scooter.id &&
+            Number.isFinite(rider.x) && Number.isFinite(rider.z) &&
+            Math.hypot(rider.x - scooter.x, rider.z - scooter.z) <= 4.5;
+        }) : null;
+        if (scooter.rider && !riderSocket) {
+          scooter.rider = null;
+          await this.ctx.storage.put("scooterState", state);
+          const released = JSON.stringify({ kind: "scooterUpdate", scooter });
+          for (const client of this.ctx.getWebSockets()) { try { client.send(released); } catch {} }
+        }
+
+        if (scooter.rider && scooter.rider !== attachment.id) {
+          try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false, reason: "occupied" })); } catch {}
+          return;
+        }
+        if (!Number.isFinite(attachment.lastPositionAt) || Date.now() - attachment.lastPositionAt > 1000) {
+          try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false, reason: "position" })); } catch {}
+          return;
+        }
+        if (Math.hypot(scooter.x - attachment.x, scooter.z - attachment.z) > 3.4) {
+          try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false, reason: "too_far" })); } catch {}
           return;
         }
         scooter.rider = attachment.id;
