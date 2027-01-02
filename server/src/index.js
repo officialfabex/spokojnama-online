@@ -73,6 +73,7 @@ export class GlobalRoom {
     await this.ctx.storage.delete("lootState");
     await this.ctx.storage.delete("serverPaused");
     await this.ctx.storage.delete("planeState");
+    await this.ctx.storage.delete("scooterState");
     await this.ctx.storage.delete("footballState");
     await this.ctx.storage.put("roundStartedAt", startedAt);
     const message = JSON.stringify({ kind: "roundReset", startedAt });
@@ -167,7 +168,94 @@ export class GlobalRoom {
       return;
     }
     let data;
-    if (payload.kind === "roundSync" && socket.deserializeAttachment()?.id === payload.id) {
+
+    if (payload.kind === "scooterSync" && socket.deserializeAttachment()?.id === payload.id) {
+      const startedAt = await this.ctx.storage.get("roundStartedAt");
+      if (!Number.isFinite(startedAt) || payload.roundStartedAt !== startedAt) return;
+      let state = await this.ctx.storage.get("scooterState");
+      if (!state || state.roundStartedAt !== startedAt || !Array.isArray(state.items)) {
+        const initial = Array.isArray(payload.initial) ? payload.initial.slice(0, 3) : [];
+        if (initial.length !== 3 || initial.some(s => !s || typeof s.id !== "string" || s.id.length > 64 ||
+            ![s.x, s.z, s.yaw].every(Number.isFinite) || Math.abs(s.x) > 500 || Math.abs(s.z) > 500)) return;
+        state = { roundStartedAt: startedAt, items: initial.map(s => ({
+          id: s.id, x: s.x, z: s.z, yaw: Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)),
+          rider: null, owner: null, spawned: true
+        })) };
+        await this.ctx.storage.put("scooterState", state);
+      }
+      try { socket.send(JSON.stringify({ kind: "scooterState", scooters: state.items })); } catch {}
+      return;
+    } else if (payload.kind === "scooterPlace") {
+      const attachment = socket.deserializeAttachment() || {};
+      const now = Date.now(), startedAt = await this.ctx.storage.get("roundStartedAt");
+      const state = await this.ctx.storage.get("scooterState");
+      const valid = attachment.id && attachment.id === payload.id && attachment.held === "kukirin" &&
+        typeof payload.scooterId === "string" && payload.scooterId.length <= 64 &&
+        [payload.x, payload.z, payload.yaw].every(Number.isFinite) &&
+        Math.abs(payload.x) <= 500 && Math.abs(payload.z) <= 500 &&
+        Number.isFinite(attachment.lastPositionAt) && now - attachment.lastPositionAt < 1000 &&
+        Math.hypot(payload.x - attachment.x, payload.z - attachment.z) <= 4;
+      if (!valid || !state || state.roundStartedAt !== startedAt || !Array.isArray(state.items) ||
+          state.items.length >= 18 || state.items.some(s => s.id === payload.scooterId) ||
+          now - (attachment.lastScooterPlaceAt || 0) < 400) {
+        try { socket.send(JSON.stringify({ kind: "scooterAction", action: "place", ok: false })); } catch {}
+        return;
+      }
+      const scooter = {
+        id: payload.scooterId, x: payload.x, z: payload.z,
+        yaw: Math.atan2(Math.sin(payload.yaw), Math.cos(payload.yaw)),
+        rider: null, owner: attachment.id, spawned: false
+      };
+      state.items.push(scooter);
+      await this.ctx.storage.put("scooterState", state);
+      socket.serializeAttachment({ ...attachment, lastScooterPlaceAt: now });
+      const reply = JSON.stringify({ kind: "scooterAdded", scooter });
+      for (const client of this.ctx.getWebSockets()) { try { client.send(reply); } catch {} }
+      return;
+    } else if (payload.kind === "scooterMount" || payload.kind === "scooterDismount") {
+      const attachment = socket.deserializeAttachment() || {};
+      if (!attachment.id || attachment.id !== payload.id || typeof payload.scooterId !== "string") return;
+      const state = await this.ctx.storage.get("scooterState");
+      if (!state || !Array.isArray(state.items)) return;
+      const scooter = state.items.find(s => s.id === payload.scooterId);
+      if (!scooter) { try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false })); } catch {} return; }
+      if (payload.kind === "scooterMount") {
+        const riderActive = scooter.rider && this.ctx.getWebSockets().some(client => client !== socket && client.deserializeAttachment()?.id === scooter.rider);
+        if ((scooter.rider && scooter.rider !== attachment.id && riderActive) ||
+            !Number.isFinite(attachment.lastPositionAt) || Date.now() - attachment.lastPositionAt > 1000 ||
+            Math.hypot(scooter.x - attachment.x, scooter.z - attachment.z) > 3.4) {
+          try { socket.send(JSON.stringify({ kind: "scooterAction", action: "mount", ok: false })); } catch {}
+          return;
+        }
+        scooter.rider = attachment.id;
+        socket.serializeAttachment({ ...attachment, mountedScooterId: scooter.id });
+      } else {
+        if (scooter.rider !== attachment.id) return;
+        scooter.rider = null;
+        socket.serializeAttachment({ ...attachment, mountedScooterId: null });
+      }
+      await this.ctx.storage.put("scooterState", state);
+      const reply = JSON.stringify({ kind: "scooterUpdate", scooter });
+      for (const client of this.ctx.getWebSockets()) { try { client.send(reply); } catch {} }
+      return;
+    } else if (payload.kind === "scooterMove") {
+      const attachment = socket.deserializeAttachment() || {};
+      if (!attachment.id || attachment.id !== payload.id || typeof payload.scooterId !== "string" ||
+          ![payload.x, payload.z, payload.yaw].every(Number.isFinite) ||
+          Math.abs(payload.x) > 500 || Math.abs(payload.z) > 500) return;
+      const now = Date.now(), state = await this.ctx.storage.get("scooterState");
+      if (!state || !Array.isArray(state.items)) return;
+      const scooter = state.items.find(s => s.id === payload.scooterId);
+      if (!scooter || scooter.rider !== attachment.id || now - (attachment.lastScooterMoveAt || 0) < 85 ||
+          !Number.isFinite(attachment.lastPositionAt) || now - attachment.lastPositionAt > 1000 ||
+          Math.hypot(payload.x - attachment.x, payload.z - attachment.z) > 3.5 ||
+          Math.hypot(payload.x - scooter.x, payload.z - scooter.z) > 3.5) return;
+      scooter.x = payload.x; scooter.z = payload.z;
+      scooter.yaw = Math.atan2(Math.sin(payload.yaw), Math.cos(payload.yaw));
+      await this.ctx.storage.put("scooterState", state);
+      socket.serializeAttachment({ ...attachment, lastScooterMoveAt: now, x: payload.x, z: payload.z, lastPositionAt: now });
+      data = JSON.stringify({ kind: "scooterUpdate", scooter });
+    } else if (payload.kind === "roundSync" && socket.deserializeAttachment()?.id === payload.id) {
       const now = Date.now();
       let startedAt = await this.ctx.storage.get("roundStartedAt");
       if (!Number.isFinite(startedAt) || now - startedAt >= 1800000 || now < startedAt) {
@@ -260,7 +348,7 @@ export class GlobalRoom {
       const skippyPass = typeof old.skippyPass === "boolean" ? old.skippyPass : Boolean(old.ipHash && await this.ctx.storage.get("skippyPass:" + old.ipHash));
       const requestedFile = typeof payload.file === "string" ? payload.file : "jeremiasz";
       const file = basicFiles.includes(requestedFile) || (skippyPass && premiumFiles.includes(requestedFile)) ? requestedFile : "jeremiasz";
-      const heldItems = ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "miwosh_toy", "bottle", "bottle_green", "bottle_blue", "bottle_amber", "bottle_clear", "bottle_purple", "boombox"];
+      const heldItems = ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "miwosh_toy", "bottle", "bottle_green", "bottle_blue", "bottle_amber", "bottle_clear", "bottle_purple", "boombox", "kukirin"];
       const held = typeof payload.held === "string" && heldItems.includes(payload.held) ? payload.held : "";
       const x = Math.max(-500, Math.min(500, payload.x));
       const z = Math.max(-500, Math.min(500, payload.z));
@@ -316,7 +404,7 @@ export class GlobalRoom {
           try { target.send(JSON.stringify({ kind: "hit", id: state.id, shooterId: attachment.id, target: state.id, damage: 4, kx: distance > .01 ? dx / distance * 1.1 : 0, kz: distance > .01 ? dz / distance * 1.1 : 0 })); } catch {}
         }
         return;
-      } else if (payload.action === "drop" && typeof payload.item === "string" && typeof payload.dropId === "string" && payload.dropId.length <= 64 && ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "bottle_green", "bottle_blue", "bottle_amber", "bottle_clear", "bottle_purple", "boombox"].includes(payload.item) && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
+      } else if (payload.action === "drop" && typeof payload.item === "string" && typeof payload.dropId === "string" && payload.dropId.length <= 64 && ["glock", "rifle", "bat", "boxinggloves", "sandwich", "hammer", "knife", "pogo", "lawnmower", "burger", "bomb", "spray", "fries", "icecream", "pizza", "skippy", "bottle", "bottle_green", "bottle_blue", "bottle_amber", "bottle_clear", "bottle_purple", "boombox", "kukirin"].includes(payload.item) && [payload.x, payload.z, payload.vx, payload.vz].every(Number.isFinite)) {
         const speed = Math.hypot(payload.vx, payload.vz);
         const dropKey = "worldDrop:" + payload.dropId;
         if (now - (attachment.lastDropAt || 0) < 65 || !nearPlayer(payload.x, payload.z, 3.8) || speed > 5.5 || await this.ctx.storage.get(dropKey)) return;
@@ -510,13 +598,25 @@ export class GlobalRoom {
     }
   }
 
-  webSocketClose(socket) {
+  async webSocketClose(socket) {
     const id = socket.deserializeAttachment()?.id;
     if (!id) return;
-    const data = JSON.stringify({ kind: "leave", id });
-    for (const client of this.ctx.getWebSockets()) {
-      try { client.send(data); } catch {}
+    const state = await this.ctx.storage.get("scooterState");
+    if (state && Array.isArray(state.items)) {
+      let changed = false;
+      for (const scooter of state.items) if (scooter.rider === id) { scooter.rider = null; changed = true; }
+      if (changed) {
+        await this.ctx.storage.put("scooterState", state);
+        for (const scooter of state.items) {
+          if (scooter.rider === null) {
+            const update = JSON.stringify({ kind: "scooterUpdate", scooter });
+            for (const client of this.ctx.getWebSockets()) { try { client.send(update); } catch {} }
+          }
+        }
+      }
     }
+    const data = JSON.stringify({ kind: "leave", id });
+    for (const client of this.ctx.getWebSockets()) { try { client.send(data); } catch {} }
   }
 
   webSocketError(socket) {
